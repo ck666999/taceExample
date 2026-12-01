@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>期中测验 · 七年级数学 · E 教千问</title>
+<link rel="stylesheet" href="assets/styles.css" />
+<style>
+  .exam-bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:11px 24px;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .exam-name{display:flex;flex-direction:column;min-width:0}
+  .exam-name strong{font-size:14px}
+  .exam-name .hint{font-size:11.5px}
+  .timer-badge{display:flex;align-items:baseline;gap:6px;background:var(--primary-soft);border:1px solid #d6e1ff;border-radius:9px;padding:4px 10px}
+  .timer-badge strong{font-size:16px;color:var(--primary-ink);font-variant-numeric:tabular-nums}
+  .exam-main{max-width:1120px;margin:0 auto;padding:22px 20px 40px}
+  .result-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media (min-width:1181px){.split.exam-split{grid-template-columns:minmax(0,1fr) 340px}}
+  @media (max-width:760px){
+    .exam-name{display:none}
+    .exam-bar{padding:10px 16px}
+    .result-kpis{grid-template-columns:minmax(0,1fr)}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+
+<header class="exam-bar" aria-label="考试信息">
+  <div class="row" style="gap:9px">
+    <div class="brand-mark" aria-hidden="true">E</div>
+    <div>
+      <div class="brand-name">E 教千问</div>
+      <div class="brand-sub">学生端 · 在线作答</div>
+    </div>
+  </div>
+  <div class="exam-name">
+    <strong>期中测验 · 七年级数学</strong>
+    <span class="hint">七年级 3 班 · 42 人 · 满分 100 分</span>
+  </div>
+  <div class="row spacer" style="gap:12px">
+    <span class="hint" id="saveState" aria-live="polite">所有更改已保存</span>
+    <div class="timer-badge"><span class="hint">剩余</span><strong id="timer" class="mono">45:00</strong></div>
+    <button class="btn btn-primary" id="submitBtn" type="button">提交试卷</button>
+  </div>
+</header>
+
+<main class="exam-main" id="main">
+  <div id="examView">
+    <div class="notice notice-info" style="margin-bottom:14px">
+      <div>演示作答环境：每题作答后自动保存，可使用右侧答题卡跳题；提交前会提醒未答题。</div>
+    </div>
+
+    <div class="split exam-split">
+      <article class="card">
+        <div class="card-head">
+          <h2 id="qIndex">第 1 / 3 题</h2>
+          <span class="tag tag-blue" id="qType">单选题</span>
+          <span class="hint spacer" id="qScore">5 分</span>
+        </div>
+        <div class="card-body" id="qBody" style="min-height:230px"></div>
+        <div class="card-foot">
+          <button class="btn" id="prevBtn" type="button">上一题</button>
+          <button class="btn" id="nextBtn" type="button">下一题</button>
+          <span class="hint spacer">答案自动保存，可随时修改</span>
+        </div>
+      </article>
+
+      <aside>
+        <article class="card">
+          <div class="card-head">
+            <h2>答题卡</h2>
+            <span class="hint">共 3 题</span>
+          </div>
+          <div class="card-body">
+            <div class="sheet" id="sheet" role="group" aria-label="答题卡">
+              <button class="sheet-num" type="button" data-q="0" aria-label="第 1 题">1</button>
+              <button class="sheet-num" type="button" data-q="1" aria-label="第 2 题">2</button>
+              <button class="sheet-num" type="button" data-q="2" aria-label="第 3 题">3</button>
+            </div>
+            <div class="row mt-12" style="gap:14px">
+              <span class="hint"><span class="tag tag-blue">蓝色</span> 已作答</span>
+              <span class="hint">描边为当前题</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="card mt-16">
+          <div class="card-head"><h2>作答提示</h2></div>
+          <div class="card-body">
+            <ul class="timeline">
+              <li>单选、填空由系统自动判分。<time>客观题共 10 分</time></li>
+              <li>解答题需教师复核，请写清步骤。<time>主观题共 10 分</time></li>
+              <li>切题不会丢失答案，顶部会显示保存状态。<time>自动保存</time></li>
+            </ul>
+          </div>
+        </article>
+
+        <div class="notice notice-warn mt-16">
+          <div>考试结束前请确认已提交；演示数据不会上传服务器。</div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <section id="resultView" hidden aria-label="交卷结果">
+    <article class="card" style="max-width:860px;margin:0 auto">
+      <div class="card-head">
+        <h2>交卷结果</h2>
+        <span class="tag tag-green">已提交</span>
+        <span class="hint">2026-11-28 · 提交成功</span>
+      </div>
+      <div class="card-body">
+        <div class="kpis result-kpis" aria-label="成绩概览">
+          <div class="kpi">
+            <div class="kpi-label">客观题得分</div>
+            <div class="kpi-value">8<small>/ 10</small></div>
+            <div class="kpi-note">单选、填空自动判分</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">主观题</div>
+            <div class="kpi-value" style="font-size:20px;padding-top:5px">待教师复核</div>
+            <div class="kpi-note">预计 2 小时内完成</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">总分</div>
+            <div class="kpi-value" style="font-size:20px;padding-top:5px">待定</div>
+            <div class="kpi-note">试卷满分 100 分</div>
+          </div>
+        </div>
+
+        <div class="notice notice-info" style="margin-bottom:12px">
+          <div>演示判分：客观题 8 / 10（第 2 题答案正确但格式扣 2 分），主观题待教师复核后计入总分。</div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">逐题判分结果</caption>
+            <thead>
+              <tr>
+                <th>题号</th>
+                <th>题型</th>
+                <th>作答</th>
+                <th>判定</th>
+                <th>得分</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="data-row">
+                <td class="cell-strong">第 1 题</td>
+                <td>单选</td>
+                <td>B. 3x − 4 = 2x − 1</td>
+                <td><span class="status st-green">正确</span></td>
+                <td class="mono">5</td>
+              </tr>
+              <tr class="data-row">
+                <td class="cell-strong">第 2 题</td>
+                <td>填空</td>
+                <td>x = 7</td>
+                <td><span class="status st-warn">格式扣分</span></td>
+                <td class="mono">3</td>
+              </tr>
+              <tr class="data-row">
+                <td class="cell-strong">第 3 题</td>
+                <td>解答</td>
+                <td>已作答，步骤完整</td>
+                <td><span class="status st-blue">待复核</span></td>
+                <td class="mono">—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-foot">
+        <span class="hint">最终成绩以教师复核结果为准。</span>
+        <a class="btn spacer" href="login.html">退出演示</a>
+      </div>
+    </article>
+  </section>
+</main>
+
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var esc = EJ.esc, $ = EJ.$;
+
+  var QUESTIONS = [
+    {
+      type: "单选题", score: 5,
+      stem: "下列方程中，解为 x = 3 的是（　）",
+      options: ["2x + 1 = 5", "3x − 4 = 2x − 1", "4x = 6", "2x − 3 = 4"]
+    },
+    {
+      type: "填空题", score: 5,
+      stem: "若 2x − 5 = 9，则 x = ______。",
+      placeholder: "填写答案，例如：x = 7"
+    },
+    {
+      type: "解答题", score: 10,
+      stem: "解方程：3(x − 2) + 1 = 2x + 4。请写出完整解题步骤。",
+      placeholder: "写出解题过程，例如：去括号 → 移项 → 合并同类项 → 系数化为 1"
+    }
+  ];
+
+  var answers = ["", "", ""];
+  var state = { index: 0, submitted: false };
+  var remaining = 45 * 60;
+  var saveTimer = null;
+  var timerId = null;
+
+  function nowTime() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+
+  function renderTimer() {
+    var m = Math.floor(remaining / 60);
+    var s = remaining % 60;
+    $("#timer").textContent = (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function isAnswered(i) {
+    if (i === 0) return answers[0] !== "";
+    return String(answers[i] || "").trim() !== "";
+  }
+
+  function updateSheet() {
+    var buttons = document.querySelectorAll("#sheet [data-q]");
+    Array.prototype.forEach.call(buttons, function (btn) {
+      var i = Number(btn.getAttribute("data-q"));
+      btn.classList.toggle("answered", isAnswered(i));
+      btn.classList.toggle("current", i === state.index && !state.submitted);
+    });
+  }
+
+  function markSave() {
+    if (state.submitted) return;
+    $("#saveState").textContent = "保存中…";
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(function () {
+      if (state.submitted) return;
+      $("#saveState").textContent = "已保存 " + nowTime();
+    }, 600);
+    updateSheet();
+  }
+
+  function renderQuestion() {
+    var q = QUESTIONS[state.index];
+    $("#qIndex").textContent = "第 " + (state.index + 1) + " / " + QUESTIONS.length + " 题";
+    $("#qType").textContent = q.type;
+    $("#qScore").textContent = q.score + " 分";
+
+    var html = '<p class="q-stem">' + esc(q.stem) + "</p>";
+    if (q.options) {
+      html += '<ul class="q-options">' + q.options.map(function (text, i) {
+        var letter = "ABCD".charAt(i);
+        var picked = answers[0] === letter;
+        return '<li class="' + (picked ? "picked" : "") + '" data-opt="' + letter + '">' +
+          '<label class="row" style="cursor:pointer;width:100%">' +
+            '<input type="radio" name="q1" value="' + letter + '"' + (picked ? " checked" : "") + ' style="accent-color:var(--primary)" />' +
+            "<span>" + esc(letter + ". " + text) + "</span>" +
+          "</label></li>";
+      }).join("") + "</ul>";
+    } else if (state.index === 1) {
+      html += '<label class="sr-only" for="qBlank">填写第 2 题答案</label>' +
+        '<input class="input" id="qBlank" type="text" autocomplete="off" value="' + esc(answers[1]) + '" placeholder="' + esc(q.placeholder) + '" />';
+    } else {
+      html += '<label class="sr-only" for="qWork">第 3 题解答过程</label>' +
+        '<textarea class="textarea" id="qWork" style="min-height:180px" placeholder="' + esc(q.placeholder) + '">' + esc(answers[2]) + "</textarea>";
+    }
+
+    $("#qBody").innerHTML = html;
+    updateSheet();
+    $("#prevBtn").disabled = state.index === 0;
+    $("#nextBtn").disabled = state.index === QUESTIONS.length - 1;
+  }
+
+  $("#qBody").addEventListener("click", function (event) {
+    var li = event.target.closest("[data-opt]");
+    if (!li || state.submitted) return;
+    answers[0] = li.getAttribute("data-opt");
+    renderQuestion();
+    markSave();
+  });
+
+  $("#qBody").addEventListener("change", function (event) {
+    var input = event.target;
+    if (input.name !== "q1" || state.submitted) return;
+    answers[0] = input.value;
+    renderQuestion();
+    markSave();
+  });
+
+  $("#qBody").addEventListener("input", function (event) {
+    if ((event.target.id !== "qBlank" && event.target.id !== "qWork") || state.submitted) return;
+    answers[state.index] = event.target.value;
+    markSave();
+  });
+
+  $("#prevBtn").addEventListener("click", function () {
+    if (state.index === 0) return;
+    state.index -= 1;
+    renderQuestion();
+  });
+
+  $("#nextBtn").addEventListener("click", function () {
+    if (state.index === QUESTIONS.length - 1) return;
+    state.index += 1;
+    renderQuestion();
+  });
+
+  $("#sheet").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-q]");
+    if (!btn || state.submitted) return;
+    var index = Number(btn.getAttribute("data-q"));
+    if (index === state.index) return;
+    state.index = index;
+    renderQuestion();
+    EJ.toast("已跳转到第 " + (index + 1) + " 题");
+  });
+
+  function finishExam() {
+    if (state.submitted) return;
+    state.submitted = true;
+    window.clearInterval(timerId);
+    $("#timer").textContent = "已交卷";
+    $("#saveState").textContent = "试卷已提交";
+    $("#submitBtn").disabled = true;
+    $("#submitBtn").textContent = "已交卷";
+    $("#examView").hidden = true;
+    $("#resultView").hidden = false;
+    EJ.closeModal();
+    EJ.toast("试卷已提交，客观题已自动判分");
+    window.scrollTo(0, 0);
+  }
+
+  $("#submitBtn").addEventListener("click", function () {
+    if (state.submitted) { EJ.toast("试卷已提交"); return; }
+    var missing = [];
+    QUESTIONS.forEach(function (q, i) {
+      if (!isAnswered(i)) missing.push(i + 1);
+    });
+    var notice = missing.length
+      ? '<div class="notice notice-warn"><div>还有 <b>' + missing.length + "</b> 题未作答（第 " + missing.join("、") + " 题），未答题将按 0 分计入，你仍可以直接提交。</div></div>"
+      : '<div class="notice notice-info"><div>3 道题均已作答，提交后不可修改。</div></div>';
+
+    EJ.openModal({
+      title: "确认提交试卷？",
+      desc: "期中测验 · 七年级数学 · 剩余 " + $("#timer").textContent,
+      body: notice + '<div class="hint mt-8">提交后系统将自动判分客观题，主观题进入教师复核队列。</div>',
+      okText: "确认提交",
+      onOk: function () {
+        finishExam();
+        return true;
+      }
+    });
+  });
+
+  timerId = window.setInterval(function () {
+    if (state.submitted) return;
+    remaining = Math.max(0, remaining - 1);
+    renderTimer();
+    if (remaining === 0) {
+      window.clearInterval(timerId);
+      EJ.toast("考试时间到，已自动提交");
+      finishExam();
+    }
+  }, 1000);
+
+  renderTimer();
+  renderQuestion();
+})();
+</script>
+</body>
+</html>

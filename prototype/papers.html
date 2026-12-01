@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>组卷 · E 教千问</title>
+<link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="papers" data-title="组卷">
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="shell">
+  <div id="sidebarHost"></div>
+  <div class="content">
+    <div id="topbarHost"></div>
+    <main id="main">
+      <section class="page-head">
+        <div>
+          <h1>组卷</h1>
+          <p>李老师 · 七年级数学 · 2026-11-28</p>
+          <div class="row mt-8">
+            <div>
+              <label class="sr-only" for="paperName">试卷名称</label>
+              <input id="paperName" class="input" style="width:300px" value="期中测验 · 七年级数学（B 卷）" />
+            </div>
+            <select id="paperGrade" class="select" style="width:96px" aria-label="年级">
+              <option>七年级</option>
+              <option>八年级</option>
+            </select>
+            <select id="paperSubject" class="select" style="width:96px" aria-label="学科">
+              <option>数学</option>
+              <option>语文</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" id="saveDraft">保存草稿</button>
+          <button class="btn btn-primary" type="button" id="publishBtn">发布</button>
+        </div>
+      </section>
+
+      <div class="split wide-side">
+        <section class="card" aria-label="题目池">
+          <div class="card-head">
+            <h2>题目池</h2>
+            <span class="hint" id="poolCount">共 8 题</span>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <label for="qSearch">搜索题目</label>
+              <input id="qSearch" class="input" type="search" placeholder="输入题干关键词，如「一元一次方程」" />
+            </div>
+            <div class="chips" id="kpChips" aria-label="按知识点筛选">
+              <button class="chip" type="button" data-kp="all" aria-pressed="true">全部知识点</button>
+              <button class="chip" type="button" data-kp="一元一次方程" aria-pressed="false">一元一次方程</button>
+              <button class="chip" type="button" data-kp="整式的加减" aria-pressed="false">整式的加减</button>
+              <button class="chip" type="button" data-kp="几何图形初步" aria-pressed="false">几何图形初步</button>
+              <button class="chip" type="button" data-kp="数据的收集与整理" aria-pressed="false">数据的收集与整理</button>
+            </div>
+            <div class="row mt-12" style="justify-content:space-between">
+              <span class="hint">难度筛选</span>
+              <div class="seg" id="diffSeg" role="group" aria-label="难度筛选">
+                <button class="seg-btn" type="button" data-diff="all" aria-pressed="true">全部</button>
+                <button class="seg-btn" type="button" data-diff="基础" aria-pressed="false">基础</button>
+                <button class="seg-btn" type="button" data-diff="中档" aria-pressed="false">中档</button>
+                <button class="seg-btn" type="button" data-diff="提升" aria-pressed="false">提升</button>
+              </div>
+            </div>
+            <div id="poolList" class="list mt-8"></div>
+            <p class="hint" id="poolHint" style="margin:10px 0 0"></p>
+          </div>
+        </section>
+
+        <aside class="card" aria-label="试卷篮">
+          <div class="card-head">
+            <h2>试卷篮</h2>
+            <span class="hint" id="basketCount">3 题</span>
+          </div>
+          <div class="card-body" style="padding-top:4px">
+            <div id="basketList" class="list"></div>
+            <div class="empty" id="basketEmpty" hidden>试卷篮为空，请从左侧加入题目。</div>
+            <div id="validateBox" class="mt-12"></div>
+          </div>
+          <div class="card-foot">
+            <span class="muted">总分</span>
+            <strong id="totalScore" class="mono">12</strong>
+            <span class="muted">/ 100</span>
+            <span class="spacer"></span>
+            <button class="btn btn-sm" type="button" id="validateBtn">结构校验</button>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var esc = EJ.esc, $ = EJ.$, $$ = EJ.$$;
+
+  var QUESTIONS = [
+    { id: "q1", kp: "一元一次方程", diff: "基础", type: "选择题", score: 4, stem: "下列方程中，是一元一次方程的是（ ）" },
+    { id: "q2", kp: "一元一次方程", diff: "中档", type: "填空题", score: 4, stem: "若 2x − 5 = 3，则 x = ______。" },
+    { id: "q3", kp: "一元一次方程", diff: "提升", type: "解答题", score: 10, stem: "某班学生分组做实验，若每组 5 人则多 3 人，若每组 6 人则少 2 人，求学生人数。" },
+    { id: "q4", kp: "整式的加减", diff: "基础", type: "选择题", score: 4, stem: "化简 3a − 2a 的结果是（ ）" },
+    { id: "q5", kp: "整式的加减", diff: "中档", type: "计算题", score: 8, stem: "先化简，再求值：2(a² − ab) − 3(a² − 2ab)，其中 a = −1，b = 2。" },
+    { id: "q6", kp: "几何图形初步", diff: "基础", type: "选择题", score: 4, stem: "下列说法中，正确的是（ ）" },
+    { id: "q7", kp: "几何图形初步", diff: "中档", type: "填空题", score: 4, stem: "一个角的补角比它的余角大 ______ 度。" },
+    { id: "q8", kp: "数据的收集与整理", diff: "中档", type: "解答题", score: 8, stem: "根据频数分布表，估计该年级学生每天阅读时间不少于 1 小时的人数。" }
+  ];
+
+  var state = {
+    query: "",
+    kp: "all",
+    diff: "all",
+    basket: ["q1", "q2", "q4"]
+  };
+
+  function byId(id) {
+    for (var i = 0; i < QUESTIONS.length; i++) {
+      if (QUESTIONS[i].id === id) return QUESTIONS[i];
+    }
+    return null;
+  }
+
+  function totalScore() {
+    return state.basket.reduce(function (sum, id) { return sum + (byId(id) ? byId(id).score : 0); }, 0);
+  }
+
+  function renderPool() {
+    var query = state.query.trim().toLowerCase();
+    var rows = QUESTIONS.filter(function (q) {
+      var hitQuery = !query || (q.stem + q.kp + q.type).toLowerCase().indexOf(query) !== -1;
+      var hitKp = state.kp === "all" || q.kp === state.kp;
+      var hitDiff = state.diff === "all" || q.diff === state.diff;
+      return hitQuery && hitKp && hitDiff;
+    });
+
+    var box = $("#poolList");
+    if (!rows.length) {
+      box.innerHTML = '<div class="empty">没有符合条件的题目，试试调整筛选条件。</div>';
+    } else {
+      box.innerHTML = rows.map(function (q) {
+        var added = state.basket.indexOf(q.id) !== -1;
+        return '<div class="list-row">' +
+          '<div class="list-main">' +
+            '<span class="list-title">' + esc(q.stem) + '</span>' +
+            '<span class="list-meta">' + esc(q.kp) + ' · ' + esc(q.type) + ' · ' + esc(q.diff) + '</span>' +
+          '</div>' +
+          '<div class="row" style="flex:none;justify-content:flex-end">' +
+            '<span class="tag tag-gray mono">' + q.score + ' 分</span>' +
+            '<button class="btn btn-sm" type="button" data-add="' + q.id + '"' + (added ? " disabled" : "") + '>' +
+              (added ? "已加入" : "加入") +
+            '</button>' +
+          '</div>' +
+        '</div>';
+      }).join("");
+    }
+    $("#poolCount").textContent = "共 " + QUESTIONS.length + " 题";
+    $("#poolHint").textContent = "显示 " + rows.length + " / " + QUESTIONS.length + " 题 · 已选 " + state.basket.length + " 题";
+  }
+
+  function renderBasket() {
+    var list = $("#basketList");
+    var empty = $("#basketEmpty");
+    if (!state.basket.length) {
+      list.innerHTML = "";
+      empty.hidden = false;
+    } else {
+      empty.hidden = true;
+      list.innerHTML = state.basket.map(function (id, index) {
+        var q = byId(id);
+        if (!q) return "";
+        return '<div class="list-row">' +
+          '<div class="list-main">' +
+            '<span class="list-title"><span class="mono">' + (index + 1) + '.</span> ' + esc(q.stem) + '</span>' +
+            '<span class="list-meta">' + esc(q.kp) + ' · ' + esc(q.diff) + '</span>' +
+          '</div>' +
+          '<div style="flex:none;display:flex;flex-direction:column;gap:5px;align-items:flex-end">' +
+            '<input class="input mono" type="number" min="0" max="100" step="1" value="' + q.score + '" ' +
+              'data-score="' + q.id + '" aria-label="第 ' + (index + 1) + ' 题分值" ' +
+              'style="width:64px;height:30px;text-align:right" />' +
+            '<div class="row" style="gap:9px">' +
+              '<button class="link-btn" type="button" data-move="up" data-id="' + q.id + '">上移</button>' +
+              '<button class="link-btn" type="button" data-move="down" data-id="' + q.id + '">下移</button>' +
+              '<button class="link-btn" type="button" data-remove="' + q.id + '" style="color:var(--danger)">移除</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join("");
+    }
+    var total = totalScore();
+    $("#basketCount").textContent = state.basket.length + " 题";
+    $("#totalScore").textContent = total;
+    $("#totalScore").style.color = total === 100 ? "var(--ok)" : "var(--ink)";
+  }
+
+  function renderValidate() {
+    var box = $("#validateBox");
+    if (!state.basket.length) {
+      box.innerHTML = '<div class="notice notice-danger">试卷篮为空，无法生成结构校验结果。</div>';
+      return;
+    }
+    var kps = {}, diffs = {};
+    state.basket.forEach(function (id) {
+      var q = byId(id);
+      if (q) { kps[q.kp] = true; diffs[q.diff] = true; }
+    });
+    var allKps = ["一元一次方程", "整式的加减", "几何图形初步", "数据的收集与整理"];
+    var missingKp = allKps.filter(function (kp) { return !kps[kp]; });
+    var missingDiff = ["基础", "中档", "提升"].filter(function (d) { return !diffs[d]; });
+    var total = totalScore();
+    var items = [];
+
+    if (missingKp.length) {
+      items.push('<div class="notice notice-warn"><div><strong>知识点覆盖 ' + (allKps.length - missingKp.length) + '/4</strong>：缺少「' + esc(missingKp.join("、")) + '」，建议补充后再发布。</div></div>');
+    } else {
+      items.push('<div class="notice notice-info"><div><strong>知识点覆盖 4/4</strong>：四个知识点均已覆盖。</div></div>');
+    }
+
+    if (missingDiff.length) {
+      items.push('<div class="notice notice-warn"><div><strong>难度梯度提示</strong>：当前缺少「' + esc(missingDiff.join("、")) + '」题，整卷梯度不够完整。</div></div>');
+    } else {
+      items.push('<div class="notice notice-info"><div><strong>难度梯度完整</strong>：基础、中档、提升均有覆盖。</div></div>');
+    }
+
+    if (total === 100) {
+      items.push('<div class="notice notice-info"><div><strong>总分 ' + total + ' 分</strong>：符合整卷 100 分要求。</div></div>');
+    } else {
+      items.push('<div class="notice notice-warn"><div><strong>总分 ' + total + ' 分</strong>：距 100 分还差 ' + Math.abs(100 - total) + ' 分，仅提示，不阻断发布。</div></div>');
+    }
+
+    box.innerHTML = items.map(function (html) {
+      return '<div style="margin-bottom:8px">' + html + '</div>';
+    }).join("");
+  }
+
+  $("#poolList").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-add]");
+    if (!btn) return;
+    var id = btn.getAttribute("data-add");
+    if (state.basket.indexOf(id) !== -1) { EJ.toast("该题已在试卷篮中"); return; }
+    state.basket.push(id);
+    renderPool();
+    renderBasket();
+    EJ.toast("已加入第 " + state.basket.length + " 题，当前总分 " + totalScore() + " 分");
+  });
+
+  $("#basketList").addEventListener("click", function (event) {
+    var moveBtn = event.target.closest("[data-move]");
+    if (moveBtn) {
+      var id = moveBtn.getAttribute("data-id");
+      var index = state.basket.indexOf(id);
+      var dir = moveBtn.getAttribute("data-move") === "up" ? -1 : 1;
+      var target = index + dir;
+      if (index < 0) return;
+      if (target < 0 || target >= state.basket.length) {
+        EJ.toast(dir === -1 ? "已经是第一题" : "已经是最后一题");
+        return;
+      }
+      state.basket[index] = state.basket[target];
+      state.basket[target] = id;
+      renderBasket();
+      EJ.toast("已" + (dir === -1 ? "上移" : "下移") + "至第 " + (target + 1) + " 题");
+      return;
+    }
+    var removeBtn = event.target.closest("[data-remove]");
+    if (removeBtn) {
+      var rid = removeBtn.getAttribute("data-remove");
+      var q = byId(rid);
+      state.basket = state.basket.filter(function (x) { return x !== rid; });
+      renderPool();
+      renderBasket();
+      EJ.toast("已移除「" + (q ? q.stem.slice(0, 12) : "题目") + "…」，当前总分 " + totalScore() + " 分");
+    }
+  });
+
+  $("#basketList").addEventListener("input", function (event) {
+    var input = event.target.closest("[data-score]");
+    if (!input) return;
+    var q = byId(input.getAttribute("data-score"));
+    if (!q || input.value === "") return;
+    var value = Math.max(0, Math.min(100, Math.round(Number(input.value) || 0)));
+    q.score = value;
+    $("#totalScore").textContent = totalScore();
+    $("#totalScore").style.color = totalScore() === 100 ? "var(--ok)" : "var(--ink)";
+  });
+
+  $("#basketList").addEventListener("change", function (event) {
+    var input = event.target.closest("[data-score]");
+    if (!input) return;
+    var q = byId(input.getAttribute("data-score"));
+    if (!q) return;
+    var value = Math.max(0, Math.min(100, Math.round(Number(input.value) || 0)));
+    q.score = value;
+    renderPool();
+    renderBasket();
+    EJ.toast("分值已更新，总分 " + totalScore() + " 分");
+  });
+
+  $("#qSearch").addEventListener("input", function (event) {
+    state.query = event.target.value;
+    renderPool();
+  });
+
+  $("#kpChips").addEventListener("click", function (event) {
+    var chip = event.target.closest("[data-kp]");
+    if (!chip) return;
+    state.kp = chip.getAttribute("data-kp");
+    $$("[data-kp]", $("#kpChips")).forEach(function (c) {
+      c.setAttribute("aria-pressed", c === chip ? "true" : "false");
+    });
+    renderPool();
+  });
+
+  $("#diffSeg").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-diff]");
+    if (!btn) return;
+    state.diff = btn.getAttribute("data-diff");
+    $$("[data-diff]", $("#diffSeg")).forEach(function (b) {
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+    renderPool();
+  });
+
+  $("#validateBtn").addEventListener("click", function () {
+    renderValidate();
+    EJ.toast("结构校验完成，提示已更新");
+  });
+
+  $("#saveDraft").addEventListener("click", function () {
+    var name = $("#paperName").value.trim() || "未命名试卷";
+    EJ.toast("已保存草稿「" + name + "」· " + state.basket.length + " 题 · " + totalScore() + " 分");
+  });
+
+  $("#publishBtn").addEventListener("click", function () {
+    if (!state.basket.length) { EJ.toast("试卷篮为空，请先加入题目"); return; }
+    var name = $("#paperName").value.trim() || "未命名试卷";
+    var total = totalScore();
+    if (total !== 100) {
+      EJ.openModal({
+        title: "总分不足 100 分",
+        desc: name,
+        size: "lg",
+        body: '<div class="notice notice-warn"><div>当前总分 <strong>' + total + ' 分</strong>，与 100 分相差 ' + Math.abs(100 - total) + ' 分。可以继续发布，建议发布后再调整分值。</div></div>',
+        okText: "仍然发布",
+        onOk: function () {
+          EJ.toast("已发布「" + name + "」· " + state.basket.length + " 题");
+        }
+      });
+      return;
+    }
+    EJ.toast("已发布「" + name + "」· " + state.basket.length + " 题 · 100 分");
+  });
+
+  renderPool();
+  renderBasket();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 出题 · E 教千问</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-page="questions" data-title="AI 出题">
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="shell">
+  <div id="sidebarHost"></div>
+  <div class="content">
+    <div id="topbarHost"></div>
+    <main id="main">
+      <section class="page-head">
+        <div>
+          <h1>AI 出题</h1>
+          <p>选择知识点与难度，AI 生成题目并自动验算 · 七年级数学 · 2026-11-28</p>
+        </div>
+        <div class="actions">
+          <a class="btn" href="questions.html">返回题库</a>
+        </div>
+      </section>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>生成设置</h2>
+          <span class="hint">出题人：李老师</span>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label id="kpLabel">知识点（可多选）</label>
+            <div class="chips" role="group" aria-labelledby="kpLabel" id="kpChips">
+              <button class="chip" type="button" data-kp="一元一次方程" aria-pressed="false">一元一次方程</button>
+              <button class="chip" type="button" data-kp="整式的加减" aria-pressed="false">整式的加减</button>
+              <button class="chip" type="button" data-kp="几何图形初步" aria-pressed="false">几何图形初步</button>
+              <button class="chip" type="button" data-kp="数据的收集与整理" aria-pressed="false">数据的收集与整理</button>
+            </div>
+            <div class="error-text" id="kpError"></div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="qtype">题型</label>
+              <select class="select" id="qtype">
+                <option value="单选题">单选题</option>
+                <option value="多选题">多选题</option>
+                <option value="填空题">填空题</option>
+                <option value="解答题">解答题</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="qcount">数量</label>
+              <input class="input" type="number" id="qcount" min="1" max="10" value="3">
+            </div>
+            <div class="field">
+              <label for="qdiff">难度</label>
+              <select class="select" id="qdiff">
+                <option value="易">易</option>
+                <option value="中" selected>中</option>
+                <option value="难">难</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>校验</label>
+              <label class="check-row"><input type="checkbox" id="autoCheck" checked> 自动验算答案</label>
+            </div>
+          </div>
+
+          <div class="row">
+            <button class="btn btn-primary" type="button" id="btnGenerate">开始生成</button>
+            <span class="hint" id="genHint">将生成 3 道单选题（演示固定 3 道）</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card mt-16">
+        <div class="card-head">
+          <h2>生成结果</h2>
+          <span class="hint" id="resultHint">尚未生成</span>
+        </div>
+        <div class="card-body">
+          <div class="stepper" aria-label="生成进度">
+            <div class="step" data-step="1"><span class="step-dot">1</span><span>生成中</span></div>
+            <span class="step-line"></span>
+            <div class="step" data-step="2"><span class="step-dot">2</span><span>校验中</span></div>
+            <span class="step-line"></span>
+            <div class="step" data-step="3"><span class="step-dot">3</span><span>待审</span></div>
+          </div>
+
+          <div class="prog" style="margin-bottom:14px">
+            <span class="bar"><span id="genBar" style="width:0%"></span></span>
+            <span id="genPct">0%</span>
+          </div>
+
+          <div class="state" id="genState">选择知识点后点击「开始生成」，生成结果将显示在这里。</div>
+
+          <div class="grid-3 mt-16" id="resultList" hidden></div>
+
+          <div class="card-foot" style="border:0;padding:14px 0 0">
+            <span class="hint">已采纳 <b id="adoptCount">0</b> 道</span>
+            <span class="spacer"></span>
+            <button class="btn btn-primary" type="button" id="btnSubmit" disabled>提交审批</button>
+          </div>
+
+          <div class="notice notice-info mt-12" id="submitResult" hidden></div>
+        </div>
+      </article>
+    </main>
+  </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var esc = EJ.esc, $ = EJ.$, $$ = EJ.$$;
+
+  var TEMPLATES = [
+    {
+      stem: "解方程 4x − 5 = 3x + 7，则 x 的值为（　）",
+      options: ["2", "−2", "12", "−12"],
+      answer: "C",
+      note: "移项得 4x − 3x = 7 + 5，即 x = 12，代回原方程左右两边相等。"
+    },
+    {
+      stem: "化简 5a − 2a + 3 的结果是（　）",
+      options: ["3a + 3", "8a + 3", "3a − 3", "7a"],
+      answer: "A",
+      note: "合并同类项：5a − 2a = 3a，常数项 3 保留，结果为 3a + 3。"
+    },
+    {
+      stem: "下列调查中，适合采用全面调查的是（　）",
+      options: ["了解全国中学生的视力情况", "检测一批灯泡的使用寿命", "了解全班同学的身高情况", "了解长江的水质情况"],
+      answer: "C",
+      note: "调查范围小且需要精确结果时适合全面调查，其余三项适合抽样调查。"
+    }
+  ];
+
+  var state = { kps: [], generating: false, adopted: {}, timer: null };
+
+  var btnGenerate = $("#btnGenerate");
+  var genBar = $("#genBar");
+  var genPct = $("#genPct");
+  var genState = $("#genState");
+  var resultList = $("#resultList");
+  var resultHint = $("#resultHint");
+  var btnSubmit = $("#btnSubmit");
+  var submitResult = $("#submitResult");
+  var kpError = $("#kpError");
+  var genHint = $("#genHint");
+
+  function updateHint() {
+    var n = state.kps.length;
+    var type = $("#qtype").value;
+    genHint.textContent = n
+      ? "已选 " + n + " 个知识点 · 将生成 3 道" + type + "（演示固定 3 道）"
+      : "将生成 3 道" + type + "（演示固定 3 道）";
+  }
+
+  function adoptedCount() {
+    var n = 0;
+    for (var key in state.adopted) {
+      if (state.adopted[key] === "adopt") n += 1;
+    }
+    return n;
+  }
+
+  function renderAdopt() {
+    var n = adoptedCount();
+    $$("[data-adopt]", resultList).forEach(function (btn) {
+      var id = btn.getAttribute("data-adopt");
+      var chosen = state.adopted[id] === "adopt";
+      btn.className = "btn btn-sm" + (chosen ? " btn-primary" : "");
+      btn.setAttribute("aria-pressed", chosen ? "true" : "false");
+      btn.textContent = chosen ? "已采纳" : "采纳";
+    });
+    $$("[data-drop]", resultList).forEach(function (btn) {
+      var id = btn.getAttribute("data-drop");
+      var chosen = state.adopted[id] === "drop";
+      btn.className = "btn btn-sm" + (chosen ? " btn-danger" : "");
+      btn.setAttribute("aria-pressed", chosen ? "true" : "false");
+      btn.textContent = chosen ? "已弃用" : "弃用";
+    });
+    $("#adoptCount").textContent = n;
+    btnSubmit.disabled = n === 0;
+  }
+
+  function renderResults() {
+    var diff = $("#qdiff").value;
+    var type = $("#qtype").value;
+    var verified = $("#autoCheck").checked;
+
+    state.adopted = {};
+    resultList.innerHTML = TEMPLATES.map(function (t, i) {
+      var kp = state.kps[i % state.kps.length];
+      var verifyTag = verified
+        ? '<span class="tag tag-green">验算通过</span>'
+        : '<span class="tag tag-gray">未验算</span>';
+      var options = t.options.map(function (opt, idx) {
+        return '<li>' + "ABCD".charAt(idx) + ". " + esc(opt) + '</li>';
+      }).join("");
+      return '<article class="q-card">' +
+        '<div class="q-meta">' +
+          '<span class="tag tag-blue">' + esc(kp) + '</span>' +
+          '<span class="tag tag-gray">' + esc(type) + '</span>' +
+          '<span class="tag tag-warn">难度：' + esc(diff) + '</span>' +
+          verifyTag +
+        '</div>' +
+        '<p class="q-stem">' + esc(t.stem) + '</p>' +
+        '<ul class="q-options">' + options + '</ul>' +
+        '<div class="q-answer"><b>答案：</b>' + t.answer + '<br><b>解析：</b>' + esc(t.note) + '</div>' +
+        '<div class="row" style="margin-top:12px">' +
+          '<button class="btn btn-sm" type="button" data-adopt="' + i + '" aria-pressed="false">采纳</button>' +
+          '<button class="btn btn-sm" type="button" data-drop="' + i + '" aria-pressed="false">弃用</button>' +
+        '</div>' +
+        '</article>';
+    }).join("");
+
+    resultList.hidden = false;
+    renderAdopt();
+  }
+
+  function setSteps(current) {
+    $$(".step").forEach(function (el) {
+      var n = Number(el.getAttribute("data-step"));
+      el.classList.toggle("done", n < current);
+      el.classList.toggle("active", n === current && current <= 3);
+    });
+  }
+
+  function finishGenerate() {
+    state.generating = false;
+    btnGenerate.disabled = false;
+    btnGenerate.textContent = "重新生成";
+    setSteps(4);
+    genBar.style.width = "100%";
+    genPct.textContent = "100%";
+    genState.hidden = true;
+    resultHint.textContent = "生成完成 · 3 道题待审核";
+    renderResults();
+    EJ.toast("已生成 3 道题目，自动验算完成");
+  }
+
+  function resetProgress() {
+    setSteps(0);
+    genBar.style.width = "0%";
+    genPct.textContent = "0%";
+    genState.hidden = false;
+    genState.textContent = "AI 正在根据所选知识点生成题目…";
+    resultList.hidden = true;
+    submitResult.hidden = true;
+    state.adopted = {};
+    $("#adoptCount").textContent = "0";
+    btnSubmit.disabled = true;
+  }
+
+  function startGenerate() {
+    if (state.generating) return;
+
+    if (!state.kps.length) {
+      kpError.textContent = "请至少选择一个知识点";
+      EJ.toast("请先选择知识点");
+      return;
+    }
+    kpError.textContent = "";
+
+    var countInput = $("#qcount");
+    var count = Number(countInput.value);
+    if (!isFinite(count) || count < 1) countInput.value = "3";
+    else if (count > 10) countInput.value = "10";
+
+    state.generating = true;
+    btnGenerate.disabled = true;
+    btnGenerate.textContent = "生成中…";
+    resetProgress();
+    setSteps(1);
+    resultHint.textContent = "正在生成…";
+
+    var pct = 0;
+    state.timer = window.setInterval(function () {
+      pct += 2;
+      if (pct > 100) pct = 100;
+      genBar.style.width = pct + "%";
+      genPct.textContent = pct + "%";
+      if (pct >= 35 && pct < 75) {
+        setSteps(2);
+        genState.textContent = "正在校验答案与题干逻辑…";
+      } else if (pct >= 75 && pct < 100) {
+        setSteps(3);
+        genState.textContent = "校验通过，正在整理待审题目…";
+      }
+      if (pct >= 100) {
+        window.clearInterval(state.timer);
+        state.timer = null;
+        finishGenerate();
+      }
+    }, 50);
+  }
+
+  $("#kpChips").addEventListener("click", function (event) {
+    var chip = event.target.closest(".chip[data-kp]");
+    if (!chip) return;
+    var kp = chip.getAttribute("data-kp");
+    var index = state.kps.indexOf(kp);
+    if (index >= 0) {
+      state.kps.splice(index, 1);
+      chip.setAttribute("aria-pressed", "false");
+    } else {
+      state.kps.push(kp);
+      chip.setAttribute("aria-pressed", "true");
+    }
+    if (state.kps.length) kpError.textContent = "";
+    updateHint();
+  });
+
+  $("#qtype").addEventListener("change", updateHint);
+
+  btnGenerate.addEventListener("click", startGenerate);
+
+  resultList.addEventListener("click", function (event) {
+    var adoptBtn = event.target.closest("[data-adopt]");
+    var dropBtn = event.target.closest("[data-drop]");
+
+    if (adoptBtn) {
+      var adoptId = adoptBtn.getAttribute("data-adopt");
+      state.adopted[adoptId] = state.adopted[adoptId] === "adopt" ? null : "adopt";
+      renderAdopt();
+      EJ.toast(state.adopted[adoptId] === "adopt" ? "已采纳第 " + (Number(adoptId) + 1) + " 题" : "已取消采纳第 " + (Number(adoptId) + 1) + " 题");
+      return;
+    }
+
+    if (dropBtn) {
+      var dropId = dropBtn.getAttribute("data-drop");
+      state.adopted[dropId] = state.adopted[dropId] === "drop" ? null : "drop";
+      renderAdopt();
+      EJ.toast(state.adopted[dropId] === "drop" ? "已弃用第 " + (Number(dropId) + 1) + " 题" : "已恢复第 " + (Number(dropId) + 1) + " 题");
+    }
+  });
+
+  btnSubmit.addEventListener("click", function () {
+    var n = adoptedCount();
+    if (!n) return;
+    submitResult.hidden = false;
+    submitResult.innerHTML = "已提交 " + n + " 道题目审批，等待李老师在题库中审核。" +
+      '<a href="questions.html">前往题库待审列表 →</a>';
+    EJ.toast("已提交 " + n + " 道题目审批");
+  });
+
+  updateHint();
+  renderAdopt();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>E 教千问 · 学生登录</title>
+  <!--
+    ============================================================
+    学生角色 PC 端登录 · 动态原型（单文件，双击即可打开）
+    ------------------------------------------------------------
+    「原有基础」指本原型严格复用项目现有登录页的视觉与结构：
+      1. 背景：深色渐变 linear-gradient(135deg, #111827, #1f2937 55%, #374151)
+         —— 与 web/apps/teacher/src/pages/LoginPage.vue 完全一致；
+      2. 居中白色卡片、品牌标题 + 副标题 + 顶部对齐标签表单，
+         与现有页面布局一致，未改版式；
+      3. 控件配色对齐 Element Plus：主色 #409eff、边框 #dcdfe6、
+         文本 #303133 / #606266 / #909399、危险 #f56c6c、成功 #67c23a。
+    在此基础上仅新增「学生角色」相关能力：
+      - 学生账号登录后跳转 /s/home（学生端首页）的演示；
+      - 聚焦态、hover/禁用态、行内校验、统一失败文案、防重复提交、
+        密码显隐与大写锁定提示。
+    占位内容（上文未明确的文案，按通用合理值填充并在注释中标注）：
+      {{login_page_title}} → 学生登录
+      {{login_account_label}} → 账号 / 学号
+      {{login_button_text}} → 登录
+      {{student_home_route}} → /s/home
+    本原型不请求任何网络接口，登录结果为前端模拟，仅用于交互演示。
+    ============================================================
+  -->
+  <style>
+    /* ---------- 设计令牌（对齐 Element Plus + 现有登录页） ---------- */
+    :root {
+      --ep-primary: #409eff;
+      --ep-primary-hover: #66b1ff;
+      --ep-primary-active: #3a8ee6;
+      --text-primary: #303133;
+      --text-regular: #606266;
+      --text-secondary: #909399;
+      --text-placeholder: #a8abb2;
+      --border: #dcdfe6;
+      --border-light: #e4e7ed;
+      --danger: #f56c6c;
+      --success: #67c23a;
+      --radius: 4px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+              "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---------- 页面：深色渐变全屏居中（复用现有登录页背景） ---------- */
+    .login-page {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+      background: linear-gradient(135deg, #111827, #1f2937 55%, #374151);
+    }
+
+    /* ---------- 登录卡片：宽度 380px，与原页面一致 ---------- */
+    .login-card {
+      width: 380px;
+      max-width: 100%;
+      padding: 28px 24px 22px;
+      border-radius: 6px;
+      background: #fff;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    /* ---------- 品牌区 ---------- */
+    .brand {
+      margin-bottom: 24px;
+      text-align: center;
+    }
+    .brand-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #111827;
+      letter-spacing: 0.5px;
+    }
+    .brand-sub {
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* ---------- 全局提示条 ---------- */
+    .alert {
+      display: none;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      line-height: 1.6;
+      border: 1px solid transparent;
+    }
+    .alert.show { display: flex; }
+    .alert.error   { color: #c45656; background: #fef0f0; border-color: #fde2e2; }
+    .alert.success { color: #529b2e; background: #f0f9eb; border-color: #e1f3d8; }
+    .alert .icon { flex: none; font-weight: 700; }
+
+    /* ---------- 表单行（label 顶部对齐，同 el-form label-position="top"） ---------- */
+    .field { margin-bottom: 18px; }
+    .field label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--text-regular);
+    }
+
+    .control {
+      position: relative;
+      display: flex;
+      align-items: center;
+      height: 40px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #fff;
+      transition: border-color .16s ease, box-shadow .16s ease;
+    }
+    .control:hover { border-color: #c0c4cc; }
+    /* 聚焦态：Element Plus 风格主色描边 + 光晕 */
+    .control.is-focus {
+      border-color: var(--ep-primary);
+      box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.18);
+    }
+    /* 校验错误态 */
+    .field.has-error .control { border-color: var(--danger); }
+    .field.has-error .control.is-focus {
+      box-shadow: 0 0 0 2px rgba(245, 108, 108, 0.16);
+    }
+
+    .control input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      padding: 0 12px;
+      border: 0;
+      outline: none;
+      background: transparent;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text-primary);
+    }
+    .control input::placeholder { color: var(--text-placeholder); }
+    .control input:read-only { color: var(--text-secondary); }
+
+    .toggle-pwd {
+      flex: none;
+      height: 100%;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 0 var(--radius) var(--radius) 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .toggle-pwd:hover { color: var(--ep-primary); }
+
+    .field-msg {
+      display: none;
+      margin-top: 6px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--danger);
+    }
+    .field.has-error .field-msg { display: block; }
+
+    .caps-hint {
+      display: none;
+      margin-top: 6px;
+      font-size: 12px;
+      color: #d48806;
+    }
+    .caps-hint.show { display: block; }
+
+    /* ---------- 登录按钮（Element Plus 主按钮样式） ---------- */
+    .submit {
+      width: 100%;
+      height: 40px;
+      margin-top: 4px;
+      border: 0;
+      border-radius: var(--radius);
+      background: var(--ep-primary);
+      color: #fff;
+      font-size: 14px;
+      font-family: inherit;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: background .16s ease, transform .06s ease, opacity .16s ease;
+    }
+    .submit:hover:not(:disabled) { background: var(--ep-primary-hover); }
+    .submit:active:not(:disabled) { background: var(--ep-primary-active); transform: translateY(1px); }
+    .submit:focus-visible { outline: 3px solid rgba(64, 158, 255, 0.35); outline-offset: 2px; }
+    .submit:disabled { cursor: not-allowed; opacity: .6; }
+
+    .spinner {
+      display: none;
+      width: 13px;
+      height: 13px;
+      margin-right: 8px;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      vertical-align: -2px;
+    }
+    .submit.is-loading .spinner { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- 卡片底部说明 ---------- */
+    .card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .link {
+      color: var(--ep-primary);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .link:hover { text-decoration: underline; }
+
+    .demo-tip {
+      margin-top: 16px;
+      padding: 8px 10px;
+      border-radius: var(--radius);
+      background: #f5f7fa;
+      border: 1px dashed var(--border-light);
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--text-secondary);
+    }
+    .demo-tip b { color: var(--text-regular); font-weight: 600; }
+
+    /* ---------- 轻提示 ---------- */
+    .toast {
+      position: fixed;
+      left: 50%;
+      top: 32px;
+      z-index: 20;
+      transform: translate(-50%, -16px);
+      padding: 10px 16px;
+      border-radius: var(--radius);
+      background: rgba(48, 49, 51, 0.92);
+      color: #fff;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* ---------- 矮屏：压缩卡片内边距，避免纵向溢出 ---------- */
+    @media (max-height: 640px) {
+      .login-card { padding: 20px 20px 16px; }
+      .brand { margin-bottom: 16px; }
+      .field { margin-bottom: 14px; }
+      .demo-tip { display: none; }
+    }
+
+    /* ---------- 窄屏：卡片贴边自适应 ---------- */
+    @media (max-width: 480px) {
+      .login-page { padding: 16px; }
+      .login-card { padding: 24px 18px 18px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="login-page">
+    <section class="login-card" aria-labelledby="loginTitle">
+      <!-- 品牌区：标题与副标题沿用现有登录页文案结构 -->
+      <div class="brand">
+        <!-- 占位：login_page_title，默认「学生登录」 -->
+        <div class="brand-title" id="loginTitle">学生登录</div>
+        <div class="brand-sub">E 教千问 · 使用学生账号进入学生端</div>
+      </div>
+
+      <form id="loginForm" novalidate autocomplete="on">
+        <!-- 全局提示：登录失败 / 成功 -->
+        <div class="alert" id="globalAlert" role="alert" aria-live="assertive">
+          <span class="icon" id="alertIcon">!</span>
+          <span id="alertText"></span>
+        </div>
+
+        <!-- 账号 -->
+        <div class="field" id="accountField">
+          <!-- 占位：login_account_label，一期账号全局唯一，无独立学号字段 -->
+          <label for="account">账号 / 学号</label>
+          <div class="control" id="accountControl">
+            <input
+              id="account"
+              name="account"
+              type="text"
+              maxlength="64"
+              placeholder="请输入账号 / 学号"
+              autocomplete="username"
+              spellcheck="false"
+              aria-describedby="accountMsg"
+            />
+          </div>
+          <div class="field-msg" id="accountMsg">请输入账号</div>
+        </div>
+
+        <!-- 密码 -->
+        <div class="field" id="passwordField">
+          <label for="password">密码</label>
+          <div class="control" id="passwordControl">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              maxlength="128"
+              placeholder="请输入密码"
+              autocomplete="current-password"
+              aria-describedby="passwordMsg capsHint"
+            />
+            <button type="button" class="toggle-pwd" id="togglePwd" aria-label="显示密码">显示</button>
+          </div>
+          <div class="field-msg" id="passwordMsg">请输入密码</div>
+          <div class="caps-hint" id="capsHint">大写锁定已开启</div>
+        </div>
+
+        <!-- 登录按钮：提交中 spinner + 禁用，防重复提交 -->
+        <button type="submit" class="submit" id="submitBtn">
+          <span class="spinner" aria-hidden="true"></span>
+          <!-- 占位：login_button_text，默认「登录」 -->
+          <span id="submitText">登录</span>
+        </button>
+
+        <div class="card-foot">
+          <span>仅限学生账号登录</span>
+          <!-- 占位：一期无找回密码流程，引导联系管理员 -->
+          <a class="link" href="#" id="helpLink">忘记密码？</a>
+        </div>
+
+        <!-- 演示说明（正式环境删除） -->
+        <div class="demo-tip">
+          <b>原型演示：</b>账号任意填写，密码输入 <b>123456</b> 为登录成功，其他密码模拟「账号或密码不正确」。
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // ---------- DOM 引用 ----------
+      const form = document.getElementById("loginForm");
+      const accountInput = document.getElementById("account");
+      const passwordInput = document.getElementById("password");
+      const accountField = document.getElementById("accountField");
+      const passwordField = document.getElementById("passwordField");
+      const accountControl = document.getElementById("accountControl");
+      const passwordControl = document.getElementById("passwordControl");
+      const accountMsg = document.getElementById("accountMsg");
+      const passwordMsg = document.getElementById("passwordMsg");
+      const capsHint = document.getElementById("capsHint");
+      const submitBtn = document.getElementById("submitBtn");
+      const submitText = document.getElementById("submitText");
+      const alertBox = document.getElementById("globalAlert");
+      const alertIcon = document.getElementById("alertIcon");
+      const alertText = document.getElementById("alertText");
+      const togglePwd = document.getElementById("togglePwd");
+      const toast = document.getElementById("toast");
+
+      // 演示用：与后端测试数据一致（stu01 / 123456），学生首页路由占位 {{student_home_route}}
+      const DEMO_PASSWORD = "123456";
+      const STUDENT_HOME = "/s/home";
+
+      let submitting = false; // 提交锁
+
+      // ---------- 工具 ----------
+      function showToast(text, duration) {
+        toast.textContent = text;
+        toast.classList.add("show");
+        window.clearTimeout(showToast._timer);
+        showToast._timer = window.setTimeout(function () {
+          toast.classList.remove("show");
+        }, duration || 1800);
+      }
+
+      function showAlert(type, text) {
+        alertBox.className = "alert show " + type;
+        alertIcon.textContent = type === "success" ? "\u2713" : "!";
+        alertText.textContent = text;
+      }
+
+      function hideAlert() {
+        alertBox.className = "alert";
+        alertText.textContent = "";
+      }
+
+      function setFieldError(field, control, msgEl, text) {
+        field.classList.add("has-error");
+        msgEl.textContent = text;
+        control.classList.remove("is-focus");
+      }
+
+      function clearFieldError(field) {
+        field.classList.remove("has-error");
+      }
+
+      // ---------- 聚焦态 ----------
+      function bindFocus(input, control) {
+        input.addEventListener("focus", function () { control.classList.add("is-focus"); });
+        input.addEventListener("blur", function () { control.classList.remove("is-focus"); });
+      }
+      bindFocus(accountInput, accountControl);
+      bindFocus(passwordInput, passwordControl);
+
+      // ---------- 输入时清除错误 ----------
+      accountInput.addEventListener("input", function () {
+        clearFieldError(accountField);
+        hideAlert();
+      });
+      passwordInput.addEventListener("input", function () {
+        clearFieldError(passwordField);
+        hideAlert();
+      });
+
+      // ---------- 大写锁定提示 ----------
+      function checkCaps(event) {
+        if (typeof event.getModifierState !== "function") return;
+        const on = event.getModifierState("CapsLock");
+        capsHint.classList.toggle("show", Boolean(on) && document.activeElement === passwordInput);
+      }
+      passwordInput.addEventListener("keydown", checkCaps);
+      passwordInput.addEventListener("keyup", checkCaps);
+      passwordInput.addEventListener("blur", function () { capsHint.classList.remove("show"); });
+
+      // ---------- 密码显隐 ----------
+      togglePwd.addEventListener("click", function () {
+        const isPwd = passwordInput.type === "password";
+        passwordInput.type = isPwd ? "text" : "password";
+        togglePwd.textContent = isPwd ? "隐藏" : "显示";
+        togglePwd.setAttribute("aria-label", isPwd ? "隐藏密码" : "显示密码");
+        passwordInput.focus();
+      });
+
+      // ---------- 校验（与后端约束一致：账号 1–64，密码 1–128） ----------
+      function validate() {
+        let ok = true;
+        const account = accountInput.value.trim();
+        const password = passwordInput.value;
+
+        if (!account) {
+          setFieldError(accountField, accountControl, accountMsg, "请输入账号");
+          ok = false;
+        } else if (account.length > 64) {
+          setFieldError(accountField, accountControl, accountMsg, "账号长度不能超过 64 个字符");
+          ok = false;
+        }
+
+        if (!password) {
+          setFieldError(passwordField, passwordControl, passwordMsg, "请输入密码");
+          ok = false;
+        } else if (password.length > 128) {
+          setFieldError(passwordField, passwordControl, passwordMsg, "密码长度不能超过 128 个字符");
+          ok = false;
+        }
+        return ok;
+      }
+
+      // ---------- 提交状态 ----------
+      function setBusy(busy) {
+        submitting = busy;
+        submitBtn.disabled = busy;
+        submitBtn.classList.toggle("is-loading", busy);
+        accountInput.readOnly = busy;
+        passwordInput.readOnly = busy;
+        togglePwd.disabled = busy;
+        submitText.textContent = busy ? "登录中…" : "登录";
+      }
+
+      // ---------- 模拟登录（原型不调用真实接口） ----------
+      function mockLogin(password) {
+        return new Promise(function (resolve) {
+          window.setTimeout(function () {
+            resolve({ ok: password === DEMO_PASSWORD });
+          }, 900);
+        });
+      }
+
+      // ---------- 提交 ----------
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (submitting) return;
+        hideAlert();
+
+        if (!validate()) {
+          const firstError = form.querySelector(".field.has-error input");
+          if (firstError) firstError.focus();
+          return;
+        }
+
+        const password = passwordInput.value;
+        setBusy(true);
+
+        mockLogin(password)
+          .then(function (result) {
+            if (result.ok) {
+              showAlert("success", "登录成功，正在进入学生首页…");
+              submitText.textContent = "已登录";
+              // 原型不真正跳转，仅提示目标路由；真实实现由前端路由守卫完成
+              showToast("将跳转至 " + STUDENT_HOME, 2200);
+              window.setTimeout(function () {
+                setBusy(false);
+                submitText.textContent = "已登录";
+                submitBtn.disabled = true;
+              }, 700);
+            } else {
+              // 统一文案：不区分账号不存在 / 密码错误（防账号枚举）
+              showAlert("error", "账号或密码不正确");
+              setBusy(false);
+              passwordInput.value = "";
+              passwordInput.focus();
+            }
+          })
+          .catch(function () {
+            showAlert("error", "网络异常，请检查网络后重试");
+            setBusy(false);
+          });
+      });
+
+      // ---------- 帮助链接（占位） ----------
+      document.getElementById("helpLink").addEventListener("click", function (e) {
+        e.preventDefault();
+        showToast("请联系班主任或管理员重置密码", 2200);
+      });
+
+      // ---------- 首屏聚焦 ----------
+      window.setTimeout(function () { accountInput.focus(); }, 80);
+    })();
+  </script>
+</body>
+</html>

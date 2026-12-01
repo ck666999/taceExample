@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>任务中心 · E 教千问</title>
+<link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="tasks" data-title="任务中心">
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="shell">
+  <div id="sidebarHost"></div>
+  <div class="content">
+    <div id="topbarHost"></div>
+    <main id="main">
+      <section class="page-head">
+        <div>
+          <h1>任务中心</h1>
+          <p>2026 年 11 月 28 日 星期六 · 异步任务、用量与审计统一管理</p>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" id="refreshBtn">刷新</button>
+          <button class="btn btn-primary" type="button" id="newTaskBtn">新建任务</button>
+        </div>
+      </section>
+
+      <section class="kpis" aria-label="任务概览">
+        <div class="kpi">
+          <div class="kpi-label">排队中</div>
+          <div class="kpi-value" id="kpiQueued">1<small>个</small></div>
+          <div class="kpi-note">预计 1 分钟内开始</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">运行中</div>
+          <div class="kpi-value" id="kpiRunning">1<small>个</small></div>
+          <div class="kpi-note">AI 出题 · 一元一次方程</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">近 7 日成功</div>
+          <div class="kpi-value" id="kpiSuccess">3<small>个</small></div>
+          <div class="kpi-note">平均耗时 48 秒</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">失败</div>
+          <div class="kpi-value" id="kpiFailed" style="color:var(--danger)">2<small>个</small></div>
+          <div class="kpi-note">可重试，失败原因已记录</div>
+        </div>
+      </section>
+
+      <div class="tabs" role="tablist" aria-label="任务中心视图">
+        <button class="tab" type="button" role="tab" aria-selected="true" data-tab="jobs">异步任务</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-tab="usage">用量</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-tab="audit">审计</button>
+      </div>
+
+      <section data-panel="jobs" role="tabpanel" aria-label="异步任务">
+        <article class="card">
+          <div class="card-head">
+            <h2>异步任务</h2>
+            <span class="hint">数据截至 2026-11-28 10:45 · 共 7 个任务</span>
+          </div>
+          <div class="card-body" style="padding-top:4px">
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">异步任务列表</caption>
+                <thead>
+                  <tr>
+                    <th>任务类型</th>
+                    <th>业务键</th>
+                    <th>状态</th>
+                    <th>进度</th>
+                    <th>重试次数</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="taskBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card-foot">
+            <span class="hint">失败任务会自动保留现场，重试不会重复扣减额度。</span>
+          </div>
+        </article>
+      </section>
+
+      <section data-panel="usage" role="tabpanel" aria-label="用量" hidden>
+        <div class="kpis" aria-label="本月用量">
+          <div class="kpi">
+            <div class="kpi-label">本月调用</div>
+            <div class="kpi-value">12,480<small>次</small></div>
+            <div class="kpi-note">较上月 +18%</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Token 用量</div>
+            <div class="kpi-value">8.6<small>M</small></div>
+            <div class="kpi-note">输入 5.2M · 输出 3.4M</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">预估成本</div>
+            <div class="kpi-value">¥1,284</div>
+            <div class="kpi-note">预算剩余 ¥2,716</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">缓存命中</div>
+            <div class="kpi-value">38<small>%</small></div>
+            <div class="kpi-note">较上月 +6 个百分点</div>
+          </div>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>场景用量分布</h2>
+            <span class="hint">2026-11-01 至 2026-11-28</span>
+          </div>
+          <div class="card-body">
+            <div class="dim-row" style="grid-template-columns:96px minmax(0,1fr) 78px">
+              <span class="muted">AI 出题</span>
+              <span class="bar"><span style="width:100%"></span></span>
+              <span class="dim-val">4,860 次</span>
+            </div>
+            <div class="dim-row" style="grid-template-columns:96px minmax(0,1fr) 78px">
+              <span class="muted">主观题判分</span>
+              <span class="bar"><span style="width:64%"></span></span>
+              <span class="dim-val">3,120 次</span>
+            </div>
+            <div class="dim-row" style="grid-template-columns:96px minmax(0,1fr) 78px">
+              <span class="muted">小E 对话</span>
+              <span class="bar"><span style="width:60%"></span></span>
+              <span class="dim-val">2,940 次</span>
+            </div>
+            <div class="dim-row" style="grid-template-columns:96px minmax(0,1fr) 78px;margin-bottom:0">
+              <span class="muted">检索</span>
+              <span class="bar"><span style="width:32%"></span></span>
+              <span class="dim-val">1,560 次</span>
+            </div>
+          </div>
+          <div class="card-foot">
+            <span class="hint">统计口径：按调用次数计，缓存命中不计入成本。</span>
+            <a class="link-btn spacer" href="tutor.html">查看小E 会话</a>
+          </div>
+        </article>
+      </section>
+
+      <section data-panel="audit" role="tabpanel" aria-label="审计" hidden>
+        <article class="card">
+          <div class="card-head">
+            <h2>操作审计</h2>
+            <label class="hint" for="auditType">操作类型</label>
+            <select class="select spacer" id="auditType" style="width:auto">
+              <option value="all">全部操作</option>
+              <option value="generate">AI 出题</option>
+              <option value="import">批量导入</option>
+              <option value="grade">阅卷</option>
+              <option value="export">导出</option>
+              <option value="login">登录</option>
+            </select>
+          </div>
+          <div class="card-body" style="padding-top:4px">
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">操作审计日志</caption>
+                <thead>
+                  <tr>
+                    <th>时间</th>
+                    <th>操作人</th>
+                    <th>动作</th>
+                    <th>对象</th>
+                    <th>IP</th>
+                  </tr>
+                </thead>
+                <tbody id="auditBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card-foot">
+            <span class="hint" id="auditHint">共 6 条记录 · 保留 180 天</span>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var esc = EJ.esc, $ = EJ.$, $$ = EJ.$$;
+
+  var TASKS = [
+    { id: "T-2411", type: "AI 出题", key: "QG-20261128-041", detail: "一元一次方程 · 8 题", status: "running", progress: 62, retries: 0 },
+    { id: "T-2408", type: "批量导入", key: "IMP-20261128-018", detail: "期中复习资料.docx · 42 题", status: "success", progress: 100, retries: 0 },
+    { id: "T-2405", type: "阅卷分片", key: "GRD-20261128-007", detail: "期中测验 · 第 2 部分", status: "queued", progress: 0, retries: 0 },
+    { id: "T-2399", type: "AI 出题", key: "QG-20261128-039", detail: "几何图形初步 · 6 题", status: "failed", progress: 38, retries: 2 },
+    { id: "T-2392", type: "阅卷分片", key: "GRD-20261127-052", detail: "七年级 4 班 · 主观题", status: "failed", progress: 71, retries: 1 },
+    { id: "T-2388", type: "批量导入", key: "IMP-20261127-011", detail: "七年级 4 班名单.xlsx", status: "success", progress: 100, retries: 0 },
+    { id: "T-2381", type: "AI 出题", key: "QG-20261127-036", detail: "整式的加减 · 10 题", status: "success", progress: 100, retries: 1 }
+  ];
+
+  var LOGS = [
+    { time: "2026-11-28 10:42:07", user: "李老师", action: "发起 AI 出题", type: "generate", target: "一元一次方程 · 8 题", ip: "10.12.8.31" },
+    { time: "2026-11-28 10:15:33", user: "李老师", action: "重试阅卷分片", type: "grade", target: "期中测验 · 第 2 部分", ip: "10.12.8.31" },
+    { time: "2026-11-28 09:58:12", user: "系统", action: "批量导入题库", type: "import", target: "期中复习资料.docx", ip: "10.12.8.5" },
+    { time: "2026-11-28 09:20:45", user: "李老师", action: "导出成绩单", type: "export", target: "七年级 3 班 · 42 人", ip: "10.12.8.31" },
+    { time: "2026-11-27 20:12:09", user: "周老师", action: "登录教师端", type: "login", target: "教师端", ip: "10.12.8.77" },
+    { time: "2026-11-27 18:03:51", user: "李老师", action: "发起 AI 出题", type: "generate", target: "整式的加减 · 10 题", ip: "10.12.8.31" }
+  ];
+
+  var STATUS = {
+    queued: { text: "排队", cls: "st-gray" },
+    running: { text: "运行中", cls: "st-blue" },
+    success: { text: "成功", cls: "st-green" },
+    failed: { text: "失败", cls: "st-red" }
+  };
+
+  var state = { audit: "all" };
+
+  function findTask(id) {
+    for (var i = 0; i < TASKS.length; i++) {
+      if (TASKS[i].id === id) return TASKS[i];
+    }
+    return null;
+  }
+
+  function renderKpis() {
+    var c = { queued: 0, running: 0, success: 0, failed: 0 };
+    TASKS.forEach(function (t) { c[t.status] += 1; });
+    $("#kpiQueued").innerHTML = c.queued + "<small>个</small>";
+    $("#kpiRunning").innerHTML = c.running + "<small>个</small>";
+    $("#kpiSuccess").innerHTML = c.success + "<small>个</small>";
+    $("#kpiFailed").innerHTML = c.failed + "<small>个</small>";
+  }
+
+  function renderTasks() {
+    var body = $("#taskBody");
+    body.innerHTML = TASKS.map(function (t) {
+      var s = STATUS[t.status];
+      var barCls = t.status === "failed" ? "bar warn" : (t.status === "success" ? "bar ok" : "bar");
+      var ops = '<div class="row-actions">' +
+        '<button class="link-btn" type="button" data-view="' + t.id + '">查看结果</button>' +
+        (t.status === "failed" ? '<button class="btn btn-sm btn-danger" type="button" data-retry="' + t.id + '">重试</button>' : "") +
+        "</div>";
+      return '<tr class="data-row">' +
+        '<td><span class="cell-strong">' + esc(t.type) + '</span><span class="cell-sub">' + esc(t.detail) + "</span></td>" +
+        '<td class="mono">' + esc(t.key) + "</td>" +
+        '<td><span class="status ' + s.cls + '">' + s.text + "</span></td>" +
+        '<td><div class="prog"><span class="' + barCls + '"><span style="width:' + t.progress + '%"></span></span><span>' + t.progress + "%</span></div></td>" +
+        '<td class="mono">' + t.retries + "</td>" +
+        "<td>" + ops + "</td>" +
+        "</tr>";
+    }).join("");
+  }
+
+  function retryTask(id) {
+    var task = findTask(id);
+    if (!task || task.status !== "failed") return;
+    task.status = "running";
+    task.progress = 8;
+    task.retries += 1;
+    renderTasks();
+    renderKpis();
+    EJ.toast("已重新提交任务 " + task.key + "，正在运行");
+    window.setTimeout(function () {
+      task.status = "success";
+      task.progress = 100;
+      renderTasks();
+      renderKpis();
+      EJ.toast("任务 " + task.key + " 重试成功，进度 100%");
+    }, 1500);
+  }
+
+  $("#taskBody").addEventListener("click", function (event) {
+    var viewBtn = event.target.closest("[data-view]");
+    if (viewBtn) {
+      var task = findTask(viewBtn.getAttribute("data-view"));
+      if (!task) return;
+      if (task.status === "success") EJ.toast("已打开结果预览：" + task.key + "（演示）");
+      else if (task.status === "failed") EJ.toast("任务失败，暂无结果，可点击「重试」");
+      else if (task.status === "running") EJ.toast("任务运行中，已完成 " + task.progress + "%");
+      else EJ.toast("任务排队中，预计 1 分钟内开始");
+      return;
+    }
+    var retryBtn = event.target.closest("[data-retry]");
+    if (retryBtn) retryTask(retryBtn.getAttribute("data-retry"));
+  });
+
+  $$(".tab[data-tab]").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      var key = tab.getAttribute("data-tab");
+      $$(".tab[data-tab]").forEach(function (t) {
+        t.setAttribute("aria-selected", t === tab ? "true" : "false");
+      });
+      $$("[data-panel]").forEach(function (panel) {
+        panel.hidden = panel.getAttribute("data-panel") !== key;
+      });
+    });
+  });
+
+  function renderAudit() {
+    var rows = LOGS.filter(function (log) {
+      return state.audit === "all" || log.type === state.audit;
+    });
+    var body = $("#auditBody");
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5"><div class="empty">该类型暂无审计记录</div></td></tr>';
+    } else {
+      body.innerHTML = rows.map(function (log) {
+        return '<tr class="data-row">' +
+          '<td class="mono">' + esc(log.time) + "</td>" +
+          "<td>" + esc(log.user) + "</td>" +
+          '<td class="cell-strong">' + esc(log.action) + "</td>" +
+          "<td>" + esc(log.target) + "</td>" +
+          '<td class="mono">' + esc(log.ip) + "</td>" +
+          "</tr>";
+      }).join("");
+    }
+    $("#auditHint").textContent = "共 " + rows.length + " 条记录 · 保留 180 天";
+  }
+
+  $("#auditType").addEventListener("change", function (event) {
+    state.audit = event.target.value;
+    renderAudit();
+    var label = event.target.options[event.target.selectedIndex].text;
+    EJ.toast("已筛选：" + label);
+  });
+
+  $("#refreshBtn").addEventListener("click", function () {
+    renderTasks();
+    renderKpis();
+    renderAudit();
+    EJ.toast("任务状态已刷新（演示）");
+  });
+
+  $("#newTaskBtn").addEventListener("click", function () {
+    EJ.toast("已创建示例任务：AI 出题 · 数据的收集与整理（演示）");
+  });
+
+  renderTasks();
+  renderKpis();
+  renderAudit();
+})();
+</script>
+</body>
+</html>

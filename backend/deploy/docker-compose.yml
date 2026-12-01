@@ -1,0 +1,343 @@
+name: ejqw
+
+x-app-env: &app-env
+  EJQW_APP_ENV: ${APP_ENV:-dev}
+  EJQW_DEBUG: "${DEBUG:-false}"
+  EJQW_CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173","http://localhost:8080","http://localhost:8081"]}
+  EJQW_DATABASE_URL: mysql+asyncmy://ejqw:${MYSQL_PASSWORD:-ejqw}@mysql:3306/ejqw
+  EJQW_REDIS_URL: redis://redis:6379/0
+  EJQW_ES_URL: http://elasticsearch:9200
+  EJQW_MQ_URL: amqp://ejqw:${RABBITMQ_PASSWORD:-ejqw}@rabbitmq:5672//
+  EJQW_S3_ENDPOINT: http://minio:9000
+  EJQW_S3_ACCESS_KEY: ${MINIO_USER:-minioadmin}
+  EJQW_S3_SECRET_KEY: ${MINIO_PASSWORD:-minioadmin}
+  EJQW_S3_BUCKET: ejqw
+  EJQW_JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+  EJQW_MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+  EJQW_MODEL_API_KEY: ${MODEL_API_KEY:-}
+  EJQW_MODEL_DEFAULT: ${MODEL_DEFAULT:-}
+  # R5 向量 RAG
+  EJQW_CHROMA_URL: http://chroma:8000
+  EJQW_EMBEDDING_MODEL: ${EMBEDDING_MODEL:-local}
+
+x-res-limits-app: &res-limits-app
+  deploy:
+    resources:
+      limits:
+        cpus: "2.0"
+        memory: 1g
+
+x-res-limits-small: &res-limits-small
+  deploy:
+    resources:
+      limits:
+        cpus: "1.0"
+        memory: 512m
+
+x-res-limits-tiny: &res-limits-tiny
+  deploy:
+    resources:
+      limits:
+        cpus: "0.5"
+        memory: 256m
+
+services:
+  mysql:
+    image: mysql:8.0.36
+    <<: *res-limits-app
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ejqw
+      MYSQL_USER: ejqw
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ejqw}
+      TZ: Asia/Shanghai
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.2-alpine
+    <<: *res-limits-small
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    <<: *res-limits-app
+    profiles: ["search"]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      bootstrap.memory_lock: "true"
+      TZ: Asia/Shanghai
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "${ES_PORT:-9200}:9200"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    <<: *res-limits-small
+    environment:
+      RABBITMQ_DEFAULT_USER: ejqw
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-ejqw}
+      TZ: Asia/Shanghai
+    ports:
+      - "${MQ_PORT:-5672}:5672"
+      - "${MQ_UI_PORT:-15672}:15672"
+    volumes:
+      - mq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    <<: *res-limits-small
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-minioadmin}
+      TZ: Asia/Shanghai
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+    restart: unless-stopped
+
+  minio-init:
+    image: minio/mc:RELEASE.2024-10-08T09-37-26Z
+    depends_on:
+      - minio
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do
+          echo "waiting for minio..."; sleep 2;
+        done
+        mc mb --ignore-existing local/ejqw
+        mc anonymous set download local/ejqw/public
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-minioadmin}
+    restart: "no"
+
+  chroma:
+    image: chromadb/chroma:0.5.23
+    <<: *res-limits-small
+    profiles: ["vector"]
+    environment:
+      IS_PERSISTENT: "true"
+      PERSIST_DIRECTORY: /chroma/chroma
+      ANONYMIZED_TELEMETRY: "false"
+      TZ: Asia/Shanghai
+    ports:
+      - "${CHROMA_PORT:-8001}:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/api/v2/heartbeat >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    <<: *res-limits-app
+    environment:
+      <<: *app-env
+      # 多 worker 指标汇总目录（启动时清空，避免陈旧数据）
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus-multiproc
+    command:
+      - /bin/sh
+      - -c
+      - >-
+        rm -rf /tmp/prometheus-multiproc && mkdir -p /tmp/prometheus-multiproc &&
+        alembic upgrade head &&
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${APP_WORKERS:-2}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../../web
+      dockerfile: deploy/Dockerfile
+    <<: *res-limits-tiny
+    command:
+      ["nginx", "-g", "daemon off;", "-c", "/etc/nginx/nginx.${APP_EDITION:-merged}.conf"]
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://127.0.0.1/ && wget -q -O /dev/null http://127.0.0.1/login && wget -q -O /dev/null http://127.0.0.1/s/home
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    <<: *res-limits-app
+    environment:
+      <<: *app-env
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app:celery_app
+      - worker
+      - -E
+      - -Q
+      - default,ai,grading
+      - -l
+      - info
+      - -c
+      - "2"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    <<: *res-limits-small
+    profiles: ["monitoring"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom_data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    <<: *res-limits-small
+    profiles: ["monitoring"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      TZ: Asia/Shanghai
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  celery-exporter:
+    image: danihodovic/celery-exporter:0.10.4
+    <<: *res-limits-tiny
+    profiles: ["monitoring"]
+    command:
+      - --broker-url=amqp://ejqw:${RABBITMQ_PASSWORD}@rabbitmq:5672//
+      - --port=9808
+    ports:
+      - "${CELERY_EXPORTER_PORT:-9808}:9808"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  redis_data:
+  es_data:
+  mq_data:
+  minio_data:
+  prom_data:
+  grafana_data:
+  chroma_data:

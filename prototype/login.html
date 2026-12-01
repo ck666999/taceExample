@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>登录 · E 教千问</title>
+<link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+
+<main class="login-wrap" id="main">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="brand-mark" aria-hidden="true">E</div>
+      <div>
+        <div class="brand-name">E 教千问</div>
+        <div class="brand-sub">初中数学 · 智能教学助手</div>
+      </div>
+    </div>
+
+    <h1>登录 E 教千问</h1>
+    <p class="sub">2026 学年第一学期 · 演示环境</p>
+
+    <form id="loginForm" novalidate>
+      <div class="field">
+        <label for="account">账号</label>
+        <input class="input" id="account" name="account" type="text" value="teacher" autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="password">密码</label>
+        <input class="input" id="password" name="password" type="password" value="demo1234" autocomplete="current-password" />
+      </div>
+      <div class="field">
+        <label for="role">角色</label>
+        <select class="select" id="role" name="role">
+          <option value="teacher">教师</option>
+          <option value="student">学生</option>
+        </select>
+      </div>
+
+      <div class="check-row">
+        <input type="checkbox" id="remember" checked />
+        <label for="remember">记住我（7 天内免登录）</label>
+      </div>
+
+      <div class="error-text" id="loginError" role="alert"></div>
+      <button class="btn btn-primary w-full" id="loginBtn" type="submit">登录</button>
+    </form>
+
+    <div class="notice notice-info mt-12" id="roleHint">
+      <div>当前为教师端：登录后进入工作台，可管理题库、组卷与阅卷。</div>
+    </div>
+    <div class="notice mt-12">
+      <div>演示账号：teacher / demo1234 · 页面数据均为示例，不会上传服务器。</div>
+    </div>
+
+    <div class="row mt-12">
+      <a class="link-btn" href="index.html">返回工作台</a>
+      <span class="hint spacer">E 教千问原型 v0.1</span>
+    </div>
+  </div>
+</main>
+
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = EJ.$, $$ = EJ.$$;
+
+  var form = $("#loginForm");
+  var account = $("#account");
+  var password = $("#password");
+  var role = $("#role");
+  var hint = $("#roleHint");
+  var error = $("#loginError");
+  var button = $("#loginBtn");
+
+  role.addEventListener("change", function () {
+    if (role.value === "teacher") {
+      hint.className = "notice notice-info mt-12";
+      hint.innerHTML = "<div>当前为教师端：登录后进入工作台，可管理题库、组卷与阅卷。</div>";
+      EJ.toast("已切换到教师端");
+    } else {
+      hint.className = "notice notice-info mt-12";
+      hint.innerHTML = "<div>当前为学生端：登录后进入作答页，可预览期中测验。</div>";
+      EJ.toast("已切换到学生端");
+    }
+  });
+
+  $$("#account, #password").forEach(function (input) {
+    input.addEventListener("input", function () {
+      error.textContent = "";
+    });
+  });
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    error.textContent = "";
+
+    var name = account.value.trim();
+    var pass = password.value;
+
+    if (!name || !pass) {
+      error.textContent = "请输入账号和密码";
+      EJ.toast("请先填写账号和密码");
+      (name ? password : account).focus();
+      return;
+    }
+    if (name !== "teacher" || pass !== "demo1234") {
+      error.textContent = "账号或密码不正确";
+      EJ.toast("登录失败：账号或密码不正确");
+      password.focus();
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "登录中…";
+    var target = role.value === "teacher" ? "index.html" : "student-exam.html";
+    EJ.toast("登录成功，正在进入" + (role.value === "teacher" ? "工作台" : "作答页"));
+
+    window.setTimeout(function () {
+      window.location.href = target;
+    }, 600);
+  });
+})();
+</script>
+</body>
+</html>

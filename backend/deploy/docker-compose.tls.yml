@@ -1,0 +1,12 @@
+# 本地 HTTPS 覆盖配置：自签证书，仅用于验证 TLS 链路，不用于生产。
+# 用法：
+#   docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d web
+# 回退到纯 HTTP：
+#   docker compose up -d --force-recreate web
+services:
+  web:
+    command: ["nginx", "-g", "daemon off;", "-c", "/etc/nginx/nginx.tls.conf"]
+    ports:
+      - "${WEB_TLS_PORT:-8443}:443"
+    volumes:
+      - ../../web/deploy/certs:/etc/nginx/certs:ro

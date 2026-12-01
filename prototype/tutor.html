@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>小E 会话 · E 教千问</title>
+<link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="tutor" data-title="小E 会话" data-search="1">
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="shell">
+  <div id="sidebarHost"></div>
+  <div class="content">
+    <div id="topbarHost"></div>
+    <main id="main">
+      <section class="page-head">
+        <div>
+          <h1>小E 会话</h1>
+          <p>2026 年 11 月 28 日 星期六 · 七年级 3 班 42 人 / 4 班 40 人 · 本周共 326 次会话</p>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" id="exportBtn">导出会话记录</button>
+          <a class="btn btn-primary" href="tasks.html">查看异步任务</a>
+        </div>
+      </section>
+
+      <section class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))" aria-label="会话统计">
+        <div class="kpi">
+          <div class="kpi-label">本周会话</div>
+          <div class="kpi-value">326<small>次</small></div>
+          <div class="kpi-note">覆盖 2 个班级 · 68 名学生</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">待处理反馈</div>
+          <div class="kpi-value" id="kpiPending">5<small>条</small></div>
+          <div class="kpi-note">本页 2 条 · 其余来自历史会话</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">引用缺失</div>
+          <div class="kpi-value" id="kpiMissing">2<small>条</small></div>
+          <div class="kpi-note">建议补充教材页码与原文</div>
+        </div>
+      </section>
+
+      <section class="split wide-side">
+        <article class="card">
+          <div class="card-head">
+            <h2>会话列表</h2>
+            <span class="hint" id="sessionCount">3 条会话</span>
+          </div>
+          <div class="card-body">
+            <label class="sr-only" for="sessionSearch">搜索会话</label>
+            <input class="input" id="sessionSearch" type="search" placeholder="搜索会话编号、学生或知识点" autocomplete="off" />
+            <div class="chips mt-8" role="group" aria-label="按反馈筛选">
+              <button class="chip" type="button" data-filter="all" aria-pressed="true">全部</button>
+              <button class="chip" type="button" data-filter="inaccurate" aria-pressed="false">不准确</button>
+              <button class="chip" type="button" data-filter="missing" aria-pressed="false">引用缺失</button>
+              <button class="chip" type="button" data-filter="resolved" aria-pressed="false">已处理</button>
+            </div>
+            <div class="list mt-8" id="sessionList"></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div style="min-width:0">
+              <div class="row" style="gap:8px">
+                <h2 id="chatTitle">会话 #1284 · 知识问答</h2>
+                <span class="status st-warn" id="chatTag">不准确</span>
+              </div>
+              <div class="hint" id="chatMeta">七年级 3 班 · 王梓涵 · 10:24</div>
+            </div>
+            <div class="row spacer" style="gap:8px">
+              <span class="hint">引导模式</span>
+              <div class="seg" role="group" aria-label="引导模式">
+                <button class="seg-btn" type="button" data-guide="on" aria-pressed="true">开启</button>
+                <button class="seg-btn" type="button" data-guide="off" aria-pressed="false">关闭</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="chat">
+              <div class="chat-log" id="chatLog" aria-live="polite"></div>
+              <div class="chat-input">
+                <label class="sr-only" for="chatText">消息内容</label>
+                <textarea id="chatText" rows="2" placeholder="以李老师身份输入消息，Enter 发送，Shift + Enter 换行"></textarea>
+                <button class="btn btn-primary" id="chatSend" type="button">发送</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <span class="hint">处理反馈</span>
+            <button class="btn btn-sm" id="fbMark" type="button">标记不准确</button>
+            <button class="btn btn-sm" id="fbFix" type="button">纠正答案</button>
+            <button class="btn btn-sm" id="fbIgnore" type="button">忽略</button>
+            <span class="hint spacer" id="fbHint">该会话有待处理反馈</span>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var esc = EJ.esc, $ = EJ.$, $$ = EJ.$$;
+
+  var SHARED_B = [
+    { role: "user", text: "小E，周测没考好，有点不想学了。能先给我出两道整式加减的题吗？" },
+    { role: "ai", text: "先别急着否定自己。周测暴露的只是「合并同类项」这一步，我们拆开练就好。\n先来第一题：化简 3a + 2b − a + 4b。", cites: ["教材 P56"] },
+    { role: "user", text: "是不是 2a + 6b？" },
+    { role: "ai", text: "完全正确。\n3a − a = 2a，2b + 4b = 6b，所以结果是 2a + 6b。\n第二题稍难一点：2(x + 3) − 5x，先自己写，写完我再看你的步骤。", cites: ["教材 P56", "教材 P61"] }
+  ];
+
+  var SESSIONS = [
+    {
+      id: "1284", klass: "七年级 3 班", topic: "知识问答", time: "10:24", student: "王梓涵",
+      tag: "inaccurate", pending: true, rounds: 6,
+      messages: [
+        { role: "user", text: "小E，3x + 5 = 20 这个方程怎么解？我移项后写成 3x = 20 + 5，算出 x = 25/3，对吗？" },
+        { role: "ai", text: "思路对了一半：移项要变号。\n把 +5 移到右边应写成 3x = 20 − 5，所以 3x = 15，x = 5。\n代回检验：3 × 5 + 5 = 20，成立。", cites: ["教材 P78"] },
+        { role: "user", text: "为什么要变号？我总是记不住。" },
+        { role: "ai", text: "可以这样想：等式两边同时减去 5。\n左边 3x + 5 − 5 只剩 3x，右边 20 − 5 = 15。\n所以看起来就像 +5 移过去变成 −5。下一步试着解 4x − 7 = 9。", cites: ["教材 P78", "教材 P82"] }
+      ]
+    },
+    {
+      id: "1281", klass: "七年级 4 班", topic: "情绪支持", time: "09:58", student: "陈雨桐",
+      tag: "", pending: false, rounds: 4,
+      messages: SHARED_B.slice()
+    },
+    {
+      id: "1277", klass: "七年级 3 班", topic: "出题练习", time: "昨天 20:12", student: "林子轩",
+      tag: "missing", pending: true, rounds: 5,
+      messages: SHARED_B.slice()
+    }
+  ];
+
+  var state = { active: "1284", feedback: "all", query: "", guide: true, typing: false, typingSession: null };
+  var pendingCount = 5;
+  var missingCount = 2;
+  var replyTimer = null;
+
+  function findSession(id) {
+    for (var i = 0; i < SESSIONS.length; i++) {
+      if (SESSIONS[i].id === id) return SESSIONS[i];
+    }
+    return SESSIONS[0];
+  }
+
+  function tagInfo(s) {
+    if (s.tag === "inaccurate") return { text: "不准确", cls: "st-warn" };
+    if (s.tag === "missing") return { text: "引用缺失", cls: "st-red" };
+    if (s.tag === "resolved") return { text: "已处理", cls: "st-green" };
+    return { text: "正常", cls: "st-gray" };
+  }
+
+  function tagHTML(s) {
+    if (s.tag === "inaccurate") return '<span class="tag tag-warn">不准确</span>';
+    if (s.tag === "missing") return '<span class="tag tag-red">引用缺失</span>';
+    if (s.tag === "resolved") return '<span class="tag tag-green">已处理</span>';
+    return '<span class="tag tag-gray">正常</span>';
+  }
+
+  function matches(s) {
+    var q = state.query.trim().toLowerCase();
+    if (!q) return true;
+    return (s.id + " " + s.klass + " " + s.topic + " " + s.student).toLowerCase().indexOf(q) >= 0;
+  }
+
+  function filterOk(s) {
+    if (state.feedback === "all") return true;
+    return s.tag === state.feedback;
+  }
+
+  function visibleSessions() {
+    return SESSIONS.filter(function (s) { return matches(s) && filterOk(s); });
+  }
+
+  function renderSessions() {
+    var list = visibleSessions();
+    var box = $("#sessionList");
+    $("#sessionCount").textContent = list.length + " / " + SESSIONS.length + " 条会话";
+    if (!list.length) {
+      box.innerHTML = '<div class="empty">没有符合条件的会话，试试切换筛选或清空搜索。</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (s) {
+      return '<button class="chat-item" type="button" data-id="' + esc(s.id) + '"' + (s.id === state.active ? ' aria-current="true"' : "") + ">" +
+        '<span class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap">' +
+          '<span class="list-main">' +
+            '<span class="list-title">#' + esc(s.id) + " · " + esc(s.klass) + " · " + esc(s.topic) + "</span>" +
+            '<span class="list-meta">' + esc(s.student) + " · " + esc(s.time) + " · " + s.rounds + " 轮对话</span>" +
+          "</span>" + tagHTML(s) +
+        "</span></button>";
+    }).join("");
+  }
+
+  function bubbleHTML(msg) {
+    var cites = "";
+    if (msg.cites && msg.cites.length) {
+      cites = "<br />" + msg.cites.map(function (c) {
+        return '<span class="cite">' + esc(c) + "</span>";
+      }).join("");
+    }
+    return '<div class="bubble ' + (msg.role === "ai" ? "ai" : "user") + '">' + esc(msg.text) + cites + "</div>";
+  }
+
+  function renderChat() {
+    var s = findSession(state.active);
+    var info = tagInfo(s);
+    $("#chatTitle").textContent = "会话 #" + s.id + " · " + s.topic;
+    $("#chatMeta").textContent = s.klass + " · " + s.student + " · " + s.time;
+    $("#chatTag").className = "status " + info.cls;
+    $("#chatTag").textContent = info.text;
+    $("#fbHint").textContent = s.pending
+      ? "该会话有待处理反馈"
+      : (s.tag === "resolved" ? "该会话反馈已处理" : "暂无待处理反馈");
+
+    var html = s.messages.map(bubbleHTML).join("");
+    if (state.typing && state.typingSession === s.id) {
+      html += '<div class="bubble ai"><span class="typing">小E 正在输入…</span></div>';
+    }
+    $("#chatLog").innerHTML = html;
+    $("#chatLog").scrollTop = $("#chatLog").scrollHeight;
+    $("#chatSend").disabled = state.typing;
+  }
+
+  function updateKpis() {
+    $("#kpiPending").innerHTML = pendingCount + "<small>条</small>";
+    $("#kpiMissing").innerHTML = missingCount + "<small>条</small>";
+  }
+
+  function setResolved(s) {
+    if (s.tag === "missing") missingCount = Math.max(0, missingCount - 1);
+    if (s.pending) { s.pending = false; pendingCount = Math.max(0, pendingCount - 1); }
+    s.tag = "resolved";
+  }
+
+  function ensureActiveVisible() {
+    var list = visibleSessions();
+    if (!list.length) return;
+    var found = list.some(function (s) { return s.id === state.active; });
+    if (!found) {
+      state.active = list[0].id;
+      renderSessions();
+      renderChat();
+    }
+  }
+
+  function send() {
+    if (state.typing) { EJ.toast("小E 正在回复，请稍候"); return; }
+    var box = $("#chatText");
+    var text = box.value.trim();
+    if (!text) { EJ.toast("请先输入消息内容"); box.focus(); return; }
+
+    var s = findSession(state.active);
+    s.messages.push({ role: "user", text: text });
+    s.rounds += 1;
+    box.value = "";
+    state.typing = true;
+    state.typingSession = s.id;
+    renderChat();
+
+    var reply = {
+      role: "ai",
+      text: state.guide
+        ? "我们分步来看：\n1. 先找出等式两边的常数项，决定把哪一项移到另一侧；\n2. 移项时符号要改变；\n3. 合并同类项后，两边同时除以未知数的系数。\n你先写第一步，我在这里等你的过程。"
+        : "直接给你结论：先移项并变号，再合并同类项，最后把未知数的系数化为 1。建议代回原式检验一次。",
+      cites: ["教材 P78"]
+    };
+
+    window.clearTimeout(replyTimer);
+    replyTimer = window.setTimeout(function () {
+      s.messages.push(reply);
+      s.rounds += 1;
+      state.typing = false;
+      state.typingSession = null;
+      if (state.active === s.id) renderChat();
+      else $("#chatSend").disabled = false;
+      EJ.toast("小E 已回复");
+    }, 1000);
+  }
+
+  $("#chatSend").addEventListener("click", send);
+
+  $("#chatText").addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      send();
+    }
+  });
+
+  $("#sessionSearch").addEventListener("input", function (event) {
+    state.query = event.target.value;
+    renderSessions();
+    ensureActiveVisible();
+  });
+
+  $$(".chip[data-filter]").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      state.feedback = chip.getAttribute("data-filter");
+      $$(".chip[data-filter]").forEach(function (c) {
+        c.setAttribute("aria-pressed", c === chip ? "true" : "false");
+      });
+      renderSessions();
+      ensureActiveVisible();
+    });
+  });
+
+  $("#sessionList").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-id]");
+    if (!btn) return;
+    var id = btn.getAttribute("data-id");
+    if (id === state.active) return;
+    state.active = id;
+    renderSessions();
+    renderChat();
+    EJ.toast("已切换到会话 #" + id + "（" + findSession(id).topic + "）");
+  });
+
+  $$("[data-guide]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var on = btn.getAttribute("data-guide") === "on";
+      if (state.guide === on) return;
+      state.guide = on;
+      $$("[data-guide]").forEach(function (b) {
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      });
+      EJ.toast(on ? "引导模式已开启：小E 将分步提示" : "引导模式已关闭：小E 将直接给出答案");
+    });
+  });
+
+  $("#fbMark").addEventListener("click", function () {
+    var s = findSession(state.active);
+    if (s.tag === "inaccurate" && s.pending) { EJ.toast("该会话已在「不准确」待处理队列中"); return; }
+    if (s.tag === "missing") missingCount = Math.max(0, missingCount - 1);
+    if (!s.pending) { s.pending = true; pendingCount += 1; }
+    s.tag = "inaccurate";
+    renderSessions();
+    renderChat();
+    updateKpis();
+    EJ.toast("已标记为不准确，待处理反馈 " + pendingCount + " 条");
+  });
+
+  $("#fbFix").addEventListener("click", function () {
+    var s = findSession(state.active);
+    EJ.openModal({
+      title: "纠正小E 的回答",
+      desc: "会话 #" + s.id + " · " + s.klass + " · " + s.student,
+      body: '<div class="field"><label for="fixText">正确内容或补充说明</label>' +
+        '<textarea class="textarea" id="fixText" placeholder="写下正确的解法，或补充教材页码与原文"></textarea></div>' +
+        '<div class="notice notice-info"><div>提交后会标记为已处理，并进入小E 的优化样本。</div></div>',
+      okText: "提交纠正",
+      onOk: function (host) {
+        var area = host.querySelector("#fixText");
+        if (!area || !area.value.trim()) {
+          EJ.toast("请先填写纠正内容");
+          return false;
+        }
+        setResolved(s);
+        renderSessions();
+        renderChat();
+        updateKpis();
+        EJ.toast("纠正已提交，该会话标记为已处理");
+        return true;
+      }
+    });
+  });
+
+  $("#fbIgnore").addEventListener("click", function () {
+    var s = findSession(state.active);
+    if (s.tag === "resolved") { EJ.toast("该会话已处理，无需重复操作"); return; }
+    setResolved(s);
+    renderSessions();
+    renderChat();
+    updateKpis();
+    EJ.toast("已忽略该反馈，待处理 " + pendingCount + " 条");
+  });
+
+  $("#exportBtn").addEventListener("click", function () {
+    EJ.toast("已导出 3 条会话记录（演示，未生成真实文件）");
+  });
+
+  renderSessions();
+  renderChat();
+  updateKpis();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+backend/deploy/.env
+web/deploy/certs/*.key
+web/deploy/certs/*.pem
+web/deploy/certs/*.crt
+web/deploy/.htpasswd*
+
+# Generated dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+
+# Python cache, virtual environments, and test output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+backend/pytest_last.log
+
+# Local service data and backups (may include production/user data)
+backups/
+*.sqlite3
+*.db
+
+# Local editor and tool state
+.trae/
+.trae-html-share-packages/
+.DS_Store
+Thumbs.db
