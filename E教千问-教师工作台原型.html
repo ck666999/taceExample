@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>工作台 · E 教千问</title>
+<!--
+  假设说明（均来自当前对话，不扩展未提及模块）：
+  1. 使用者为教师；学科为初中数学（一期首发范围）。
+  2. 页面只覆盖一期三模块：题目、考试、智教小E；不含家校、教务、心理、生涯。
+  3. 页面内数字、班级、姓名均为静态示例数据，未接后端接口。
+  4. 原始资料中不存在 {{...}} 变量占位符，因此本页无需保留占位符。
+  5. 顶部搜索框只过滤本页“待办”列表，不代表全局搜索。
+  6. 快捷操作弹窗仅演示交互，提交不产生真实数据。
+-->
+<style>
+  :root{
+    --bg:#f4f6f9;
+    --surface:#ffffff;
+    --ink:#0f172a;
+    --ink-2:#334155;
+    --muted:#5b6b81;
+    --line:#e3e8ef;
+    --line-strong:#d3dae5;
+    --primary:#1d4ed8;
+    --primary-ink:#163ea8;
+    --primary-soft:#e9efff;
+    --ok:#157347;
+    --ok-soft:#e6f4ec;
+    --warn:#9a5b00;
+    --warn-soft:#fdf1d8;
+    --danger:#b42318;
+    --danger-soft:#fdeceb;
+    --radius-lg:16px;
+    --radius:12px;
+    --radius-sm:8px;
+    --shadow:0 1px 2px rgba(15,23,42,.05), 0 10px 30px rgba(15,23,42,.05);
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font);
+    font-size:14px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  [hidden]{display:none !important}
+  button{font-family:inherit}
+  .skip{
+    position:absolute;left:-999px;top:8px;z-index:100;
+    background:var(--ink);color:#fff;padding:8px 14px;border-radius:8px;
+  }
+  .skip:focus{left:8px}
+
+  /* ---------- 布局 ---------- */
+  .shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+  .sidebar{
+    position:sticky;top:0;height:100vh;
+    background:var(--surface);
+    border-right:1px solid var(--line);
+    display:flex;flex-direction:column;
+    padding:20px 14px;
+    gap:20px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;border-bottom:1px solid var(--line)}
+  .brand-mark{
+    width:32px;height:32px;border-radius:9px;flex:none;
+    background:linear-gradient(140deg,#1d4ed8,#0f766e);
+    color:#fff;font-weight:700;font-size:13px;
+    display:grid;place-items:center;letter-spacing:.5px;
+  }
+  .brand-name{font-size:15px;font-weight:650;letter-spacing:.2px}
+  .brand-sub{font-size:11px;color:var(--muted);margin-top:1px}
+  .nav{display:flex;flex-direction:column;gap:2px}
+  .nav-label{font-size:11px;color:var(--muted);padding:6px 10px;letter-spacing:.6px}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 10px;border-radius:9px;
+    color:var(--ink-2);text-decoration:none;font-size:13.5px;
+    border:1px solid transparent;
+  }
+  .nav-item svg{flex:none;opacity:.75}
+  .nav-item:hover{background:#f5f7fa;color:var(--ink)}
+  .nav-item[aria-current="page"]{
+    background:var(--primary-soft);color:var(--primary-ink);
+    font-weight:600;border-color:#d8e2ff;
+  }
+  .nav-item[aria-current="page"] svg{opacity:1}
+  .sidebar-foot{margin-top:auto;font-size:11.5px;color:var(--muted);padding:10px;border-top:1px solid var(--line)}
+
+  .content{min-width:0;display:flex;flex-direction:column}
+  .topbar{
+    position:sticky;top:0;z-index:20;
+    display:flex;align-items:center;gap:16px;
+    padding:14px 28px;
+    background:rgba(244,246,249,.88);
+    backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .crumb{font-size:12px;color:var(--muted);white-space:nowrap}
+  .crumb strong{color:var(--ink);font-weight:600}
+  .search{position:relative;margin-left:auto;width:min(320px,36vw)}
+  .search input{
+    width:100%;height:36px;border-radius:9px;
+    border:1px solid var(--line-strong);background:#fff;
+    padding:0 12px 0 34px;font-size:13px;color:var(--ink);
+  }
+  .search input:focus{outline:2px solid #b9cbff;outline-offset:1px;border-color:#9fb6ff}
+  .search svg{position:absolute;left:10px;top:9px;opacity:.6}
+  .icon-btn{
+    width:36px;height:36px;border-radius:9px;border:1px solid var(--line-strong);
+    background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--ink-2);
+    position:relative;
+  }
+  .icon-btn:hover{background:#f7f9fc;color:var(--ink)}
+  .dot{position:absolute;top:8px;right:9px;width:6px;height:6px;border-radius:50%;background:var(--danger)}
+  .avatar{
+    width:36px;height:36px;border-radius:50%;flex:none;
+    background:#dbe6ff;color:var(--primary-ink);
+    display:grid;place-items:center;font-weight:650;font-size:13px;
+  }
+  main{padding:26px 28px 40px;max-width:1360px;width:100%;margin:0 auto}
+
+  /* ---------- 标题区 ---------- */
+  .hero{
+    display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px;
+    margin-bottom:22px;
+  }
+  .hero h1{font-size:24px;line-height:1.3;margin:0 0 6px;letter-spacing:.2px}
+  .hero p{margin:0;color:var(--muted);font-size:13px}
+  .hero-actions{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+  .btn{
+    height:36px;padding:0 14px;border-radius:9px;
+    border:1px solid var(--line-strong);background:#fff;color:var(--ink-2);
+    font-size:13px;font-weight:550;cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .btn:hover{background:#f7f9fc;border-color:#b9c3d4}
+  .btn-primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn-primary:hover{background:var(--primary-ink);border-color:var(--primary-ink)}
+  .btn:focus-visible,.icon-btn:focus-visible,.chip:focus-visible,.tab:focus-visible,
+  .nav-item:focus-visible,.link-btn:focus-visible,.row-toggle:focus-visible,
+  .todo input:focus-visible,.class-select:focus-visible{
+    outline:2px solid #7d9bff;outline-offset:2px;
+  }
+
+  /* ---------- 指标卡 ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+  .kpi{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);
+    padding:16px 18px;box-shadow:var(--shadow);
+  }
+  .kpi-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .kpi-label{font-size:12.5px;color:var(--muted)}
+  .kpi-value{font-size:28px;font-weight:700;letter-spacing:-.5px;margin:8px 0 2px;font-variant-numeric:tabular-nums}
+  .kpi-value small{font-size:13px;font-weight:600;color:var(--muted);margin-left:2px}
+  .kpi-note{font-size:11.5px;color:var(--muted)}
+  .kpi-ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}
+  .ico-blue{background:var(--primary-soft);color:var(--primary-ink)}
+  .ico-amber{background:var(--warn-soft);color:var(--warn)}
+  .ico-green{background:var(--ok-soft);color:var(--ok)}
+  .ico-gray{background:#eef1f6;color:var(--ink-2)}
+
+  /* ---------- 通用卡片 ---------- */
+  .grid-2{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);
+    box-shadow:var(--shadow);min-width:0;display:flex;flex-direction:column;
+  }
+  .card-head{
+    display:flex;align-items:center;gap:10px;
+    padding:15px 18px;border-bottom:1px solid var(--line);
+  }
+  .card-head h2{font-size:14.5px;margin:0;font-weight:650}
+  .card-head .hint{font-size:11.5px;color:var(--muted);margin-left:auto}
+  .card-body{padding:14px 18px 16px}
+
+  /* ---------- 待办 ---------- */
+  .tabs{display:flex;gap:4px;padding:0 0 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .tab{
+    position:relative;border:0;background:transparent;
+    padding:7px 10px;border-radius:8px;font-size:13px;color:var(--muted);cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .tab:hover{background:#f5f7fa;color:var(--ink)}
+  .tab[aria-selected="true"]{background:#eef3ff;color:var(--primary-ink);font-weight:600}
+  .tab-count{
+    min-width:18px;height:18px;padding:0 5px;border-radius:9px;
+    background:#e9edf4;color:var(--ink-2);font-size:11px;
+    display:inline-flex;align-items:center;justify-content:center;font-weight:600;
+  }
+  .tab[aria-selected="true"] .tab-count{background:#d7e2ff;color:var(--primary-ink)}
+  .todo-list{display:flex;flex-direction:column;padding-top:6px}
+  .todo{
+    display:flex;align-items:flex-start;gap:11px;
+    padding:12px 4px;border-bottom:1px solid #eef1f5;cursor:pointer;border-radius:6px;
+  }
+  .todo:last-child{border-bottom:0}
+  .todo:hover{background:#fafbfd}
+  .todo input{margin:3px 0 0;width:15px;height:15px;accent-color:var(--primary);flex:none;cursor:pointer}
+  .todo-main{min-width:0;flex:1}
+  .todo-title{font-size:13.5px;font-weight:550;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .todo-meta{font-size:11.5px;color:var(--muted);display:block;margin-top:2px}
+  .todo.done .todo-title{text-decoration:line-through;color:#8b97a8;font-weight:500}
+  .todo.done .todo-meta{color:#a3adbb}
+  .tag{
+    flex:none;font-size:11px;padding:2px 7px;border-radius:6px;font-weight:600;
+    border:1px solid transparent;white-space:nowrap;
+  }
+  .tag-warn{background:var(--warn-soft);color:var(--warn);border-color:#f2dfb6}
+  .tag-blue{background:var(--primary-soft);color:var(--primary-ink);border-color:#d6e1ff}
+  .tag-green{background:var(--ok-soft);color:var(--ok);border-color:#cbe7d7}
+  .tag-gray{background:#eef1f6;color:var(--ink-2);border-color:#e0e5ee}
+  .empty{padding:28px 8px;text-align:center;color:var(--muted);font-size:12.5px}
+  .list-foot{padding:10px 4px 2px;font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+  .link-btn{border:0;background:none;padding:0;color:var(--primary-ink);font-size:12px;cursor:pointer;font-weight:600}
+  .link-btn:hover{text-decoration:underline}
+
+  /* ---------- 掌握度 ---------- */
+  .class-select{
+    height:32px;border-radius:8px;border:1px solid var(--line-strong);
+    background:#fff;font-size:12.5px;color:var(--ink);padding:0 8px;cursor:pointer;
+  }
+  .donut-wrap{display:flex;align-items:center;gap:20px;padding:6px 0 14px}
+  .donut{
+    --p:72;
+    width:104px;height:104px;border-radius:50%;flex:none;position:relative;
+    background:conic-gradient(var(--primary) calc(var(--p) * 1%), #e8edf5 0);
+  }
+  .donut::after{
+    content:"";position:absolute;inset:11px;background:#fff;border-radius:50%;
+    box-shadow:inset 0 0 0 1px #eef1f6;
+  }
+  .donut-foot{position:absolute;inset:0;display:grid;place-items:center;z-index:1}
+  .donut-value{font-size:21px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .donut-value small{font-size:11px;color:var(--muted);font-weight:600}
+  .donut-side{min-width:0}
+  .donut-side .big{font-size:13px;font-weight:600;margin-bottom:2px}
+  .donut-side p{margin:0;font-size:11.8px;color:var(--muted)}
+  .dims{display:flex;flex-direction:column;gap:11px;padding-top:2px}
+  .dim-row{display:grid;grid-template-columns:76px minmax(0,1fr) 38px;align-items:center;gap:9px;font-size:12px}
+  .dim-name{color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar{height:7px;border-radius:99px;background:#edf1f6;overflow:hidden}
+  .bar > span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3b6ef0,#1d4ed8);transition:width .45s ease}
+  .dim-val{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;font-size:11.5px}
+
+  /* ---------- 考试表 ---------- */
+  .grid-2b{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{
+    height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--line-strong);
+    background:#fff;color:var(--muted);font-size:12px;cursor:pointer;
+  }
+  .chip:hover{background:#f7f9fc;color:var(--ink)}
+  .chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;min-width:560px}
+  th{
+    text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;
+    padding:10px 10px;border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  td{padding:12px 10px;border-bottom:1px solid #eef1f5;font-size:12.8px;vertical-align:middle}
+  tr.data-row:hover td{background:#fafbfd}
+  .exam-name{font-weight:600;font-size:13px;display:block;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .exam-sub{font-size:11px;color:var(--muted);margin-top:2px}
+  .status{font-size:11px;padding:2px 7px;border-radius:6px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+  .st-warn{background:var(--warn-soft);color:var(--warn);border-color:#f2dfb6}
+  .st-blue{background:var(--primary-soft);color:var(--primary-ink);border-color:#d6e1ff}
+  .st-green{background:var(--ok-soft);color:var(--ok);border-color:#cbe7d7}
+  .st-gray{background:#eef1f6;color:var(--ink-2);border-color:#e0e5ee}
+  .prog{display:flex;align-items:center;gap:8px;min-width:104px}
+  .prog .bar{flex:1;height:6px}
+  .prog span{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:30px;text-align:right}
+  .row-toggle{
+    border:0;background:none;padding:2px;border-radius:5px;cursor:pointer;
+    color:var(--muted);display:inline-flex;align-items:center;gap:4px;font-size:12px;
+  }
+  .row-toggle:hover{color:var(--ink);background:#eef1f6}
+  .row-toggle svg{transition:transform .2s ease}
+  .row-toggle[aria-expanded="true"] svg{transform:rotate(90deg)}
+  .detail-cell{background:#f8fafc;border-bottom:1px solid #eef1f5}
+  .detail-grid{display:flex;flex-wrap:wrap;gap:10px 26px;padding:4px 2px;font-size:12px;color:var(--muted)}
+  .detail-grid b{color:var(--ink);font-weight:600}
+  .detail-actions{display:flex;gap:8px;margin-top:10px}
+
+  /* ---------- 薄弱点 ---------- */
+  .weak-list{display:flex;flex-direction:column;gap:2px}
+  .weak-item{
+    display:grid;grid-template-columns:minmax(0,1fr) 90px 46px;gap:10px;align-items:center;
+    padding:11px 6px;border-bottom:1px solid #eef1f5;cursor:pointer;border-radius:6px;
+    background:none;border-left:0;border-right:0;border-top:0;text-align:left;width:100%;
+  }
+  .weak-item:last-child{border-bottom:0}
+  .weak-item:hover{background:#fafbfd}
+  .weak-name{font-size:12.8px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .weak-item .bar{height:6px}
+  .weak-num{font-size:11.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  .weak-foot{font-size:11.5px;color:var(--muted);padding-top:10px}
+
+  /* ---------- 弹窗 ---------- */
+  .backdrop{
+    position:fixed;inset:0;z-index:60;background:rgba(15,23,42,.42);
+    display:grid;place-items:center;padding:20px;
+  }
+  .modal{
+    width:min(520px,100%);background:#fff;border-radius:16px;
+    box-shadow:0 24px 60px rgba(15,23,42,.25);border:1px solid #dfe5ee;
+    overflow:hidden;
+  }
+  .modal-head{display:flex;align-items:flex-start;gap:10px;padding:18px 20px 12px}
+  .modal-head h3{margin:0;font-size:16px}
+  .modal-head p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+  .modal-close{margin-left:auto;border:0;background:none;cursor:pointer;color:var(--muted);padding:2px;border-radius:6px}
+  .modal-close:hover{background:#f1f4f9;color:var(--ink)}
+  .modal-body{padding:4px 20px 18px;display:grid;gap:12px}
+  .field{display:grid;gap:5px}
+  .field label{font-size:12px;color:var(--ink-2);font-weight:600}
+  .field input,.field select{
+    height:36px;border-radius:8px;border:1px solid var(--line-strong);
+    padding:0 10px;font-size:13px;color:var(--ink);background:#fff;
+  }
+  .field input:focus,.field select:focus{outline:2px solid #b9cbff;outline-offset:1px;border-color:#9fb6ff}
+  .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 18px;border-top:1px solid var(--line)}
+  .form-note{font-size:11.5px;color:var(--muted);background:#f7f9fc;border:1px solid #eef1f6;border-radius:8px;padding:8px 10px}
+
+  /* ---------- 提示 ---------- */
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);
+    background:#0f172a;color:#fff;font-size:12.5px;padding:10px 16px;border-radius:10px;
+    box-shadow:0 12px 30px rgba(15,23,42,.25);z-index:80;
+    opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;
+    max-width:min(90vw,480px);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .sr-only{
+    position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+    clip:rect(0,0,0,0);white-space:nowrap;border:0;
+  }
+
+  /* ---------- 多视图 ---------- */
+  .view-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;margin-bottom:18px}
+  .view-head h1{font-size:22px;margin:0 0 4px;letter-spacing:.2px}
+  .view-head p{margin:0;color:var(--muted);font-size:12.5px}
+  .view-head .hero-actions{margin-left:auto}
+  .cell-strong{font-weight:600}
+  .diff{font-variant-numeric:tabular-nums;color:var(--ink-2)}
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width:1180px){
+    .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grid-2,.grid-2b{grid-template-columns:minmax(0,1fr)}
+  }
+  @media (max-width:960px){
+    .shell{grid-template-columns:minmax(0,1fr)}
+    .sidebar{
+      position:static;height:auto;flex-direction:row;align-items:center;
+      padding:10px 14px;gap:14px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);
+    }
+    .brand{border-bottom:0;padding:0;flex:none}
+    .brand-sub{display:none}
+    .nav{flex-direction:row;gap:4px;flex:none}
+    .nav-label{display:none}
+    .nav-item{white-space:nowrap;font-size:12.5px;padding:7px 9px}
+    .sidebar-foot{display:none}
+    .topbar{padding:10px 16px;flex-wrap:wrap;gap:10px}
+    .crumb{display:none}
+    .search{width:100%;order:3;margin-left:0}
+    main{padding:18px 16px 32px}
+    .hero h1{font-size:21px}
+    .hero-actions{margin-left:0;width:100%}
+  }
+  @media (max-width:560px){
+    .kpis{grid-template-columns:minmax(0,1fr)}
+    .donut-wrap{flex-direction:column;align-items:flex-start;gap:12px}
+    .dim-row{grid-template-columns:64px minmax(0,1fr) 36px}
+    .hero-actions .btn{flex:1;justify-content:center}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="主导航">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">E</div>
+      <div>
+        <div class="brand-name">E 教千问</div>
+        <div class="brand-sub">教师工作台</div>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="模块导航">
+      <span class="nav-label">一期模块</span>
+      <a class="nav-item" href="#dashboard" data-view="dashboard" aria-current="page">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>
+        工作台
+      </a>
+      <a class="nav-item" href="#questions" data-view="questions">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+        题库
+      </a>
+      <a class="nav-item" href="#exams" data-view="exams">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 13h6M10 17h6"/></svg>
+        试卷与考试
+      </a>
+      <a class="nav-item" href="#grading" data-view="grading">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 13 4 4L20 5"/><path d="M20 13v6H4v-6"/></svg>
+        阅卷
+      </a>
+      <a class="nav-item" href="#tutor" data-view="tutor">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+        小E 会话
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      初中数学 · 七年级<br />
+      2026 学年第一学期
+    </div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <div class="crumb">教师端 / <strong id="crumbCurrent">工作台</strong></div>
+      <div class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <label class="sr-only" for="searchInput">搜索待办</label>
+        <input id="searchInput" type="search" placeholder="搜索待办、班级或考试" autocomplete="off" />
+      </div>
+      <button class="icon-btn" id="notifyBtn" type="button" aria-label="通知，有 2 条未读">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5H4.5S6 13 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
+        <span class="dot" aria-hidden="true"></span>
+      </button>
+      <div class="avatar" title="李老师 · 七年级数学">李</div>
+    </header>
+
+    <main id="main">
+      <section class="view" id="view-dashboard">
+      <section class="hero" aria-labelledby="pageTitle">
+        <div>
+          <h1 id="pageTitle">工作台</h1>
+          <p>2026 年 11 月 28 日 星期六 · 七年级数学 · 今天有 2 场考试待处理</p>
+        </div>
+        <div class="hero-actions" aria-label="快捷操作">
+          <button class="btn btn-primary" type="button" data-action="AI 出题">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+            AI 出题
+          </button>
+          <button class="btn" type="button" data-action="新建试卷">新建试卷</button>
+          <button class="btn" type="button" data-action="发起考试">发起考试</button>
+          <button class="btn" type="button" id="goGrading">进入阅卷</button>
+        </div>
+      </section>
+
+      <section class="kpis" id="kpiGrid" aria-label="核心指标"></section>
+
+      <section class="grid-2">
+        <article class="card" aria-labelledby="todoTitle">
+          <div class="card-head">
+            <h2 id="todoTitle">我的待办</h2>
+            <span class="hint">按优先级排序</span>
+          </div>
+          <div class="card-body">
+            <div class="tabs" role="tablist" aria-label="待办分类">
+              <button class="tab" role="tab" id="tab-review" aria-selected="true" aria-controls="todoPanel" data-tab="review" tabindex="0">
+                待复核 <span class="tab-count" data-count="review">42</span>
+              </button>
+              <button class="tab" role="tab" id="tab-question" aria-selected="false" aria-controls="todoPanel" data-tab="question" tabindex="-1">
+                待审题目 <span class="tab-count" data-count="question">18</span>
+              </button>
+              <button class="tab" role="tab" id="tab-feedback" aria-selected="false" aria-controls="todoPanel" data-tab="feedback" tabindex="-1">
+                待处理反馈 <span class="tab-count" data-count="feedback">5</span>
+              </button>
+            </div>
+            <div id="todoPanel" role="tabpanel" aria-labelledby="tab-review" tabindex="0">
+              <div class="todo-list" id="todoList"></div>
+              <div class="list-foot">
+                <span id="listHint">仅显示最近 3 条</span>
+                <button class="link-btn" type="button" id="viewAll">查看全部</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" aria-labelledby="masteryTitle">
+          <div class="card-head">
+            <h2 id="masteryTitle">班级掌握度</h2>
+            <label class="sr-only" for="classSelect">选择班级</label>
+            <select class="class-select" id="classSelect" style="margin-left:auto">
+              <option value="G7-3">七年级 3 班</option>
+              <option value="G7-4">七年级 4 班</option>
+            </select>
+          </div>
+          <div class="card-body">
+            <div class="donut-wrap">
+              <div class="donut" id="donut" role="img" aria-label="班级平均掌握度 72%">
+                <div class="donut-foot"><div class="donut-value" id="donutValue">72<small>%</small></div></div>
+              </div>
+              <div class="donut-side">
+                <div class="big" id="masteryLabel">整体达到课标要求</div>
+                <p id="masteryNote">较上周提升 4 个百分点，几何模块仍需巩固。</p>
+              </div>
+            </div>
+            <div class="dims" id="dimBars"></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="grid-2b">
+        <article class="card" id="examCard" aria-labelledby="examTitle">
+          <div class="card-head">
+            <h2 id="examTitle">近期考试</h2>
+            <div class="chips" style="margin-left:auto" aria-label="按状态筛选">
+              <button class="chip" type="button" data-filter="all" aria-pressed="true">全部</button>
+              <button class="chip" type="button" data-filter="pending" aria-pressed="false">待阅卷</button>
+              <button class="chip" type="button" data-filter="ongoing" aria-pressed="false">进行中</button>
+              <button class="chip" type="button" data-filter="graded" aria-pressed="false">已结束</button>
+            </div>
+          </div>
+          <div class="card-body" style="padding-top:4px">
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">近期考试列表，可展开查看参考人数与平均分</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">考试</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">阅卷进度</th>
+                    <th scope="col">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="examBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" id="weak" aria-labelledby="weakTitle">
+          <div class="card-head">
+            <h2 id="weakTitle">薄弱知识点</h2>
+            <span class="hint">近 30 天</span>
+          </div>
+          <div class="card-body">
+            <div class="weak-list" id="weakList"></div>
+            <div class="weak-foot">点击知识点可加入下节课重点（演示）</div>
+          </div>
+        </article>
+      </section>
+      </section>
+
+      <section class="view" id="view-questions" hidden aria-labelledby="questionsTitle">
+        <div class="view-head">
+          <div>
+            <h1 id="questionsTitle">题库</h1>
+            <p>共 1,284 道 · 待审 18 道 · 本月新增 96 道 · 覆盖 3 个知识点模块</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary" type="button" data-action="AI 出题">AI 出题</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>题目列表</h2>
+            <div class="chips" style="margin-left:auto" aria-label="按状态筛选题目">
+              <button class="chip" type="button" data-qfilter="all" aria-pressed="true">全部</button>
+              <button class="chip" type="button" data-qfilter="pending" aria-pressed="false">待审</button>
+              <button class="chip" type="button" data-qfilter="published" aria-pressed="false">已发布</button>
+              <button class="chip" type="button" data-qfilter="draft" aria-pressed="false">草稿</button>
+            </div>
+          </div>
+          <div class="card-body" style="padding-top:4px">
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">题库题目列表</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">题目</th>
+                    <th scope="col">知识点</th>
+                    <th scope="col">难度</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="questionBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-exams" hidden aria-labelledby="examsViewTitle">
+        <div class="view-head">
+          <div>
+            <h1 id="examsViewTitle">试卷与考试</h1>
+            <p>2 场考试进行中 · 1 场待阅卷 · 6 份试卷草稿</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn" type="button" data-action="新建试卷">新建试卷</button>
+            <button class="btn btn-primary" type="button" data-action="发起考试">发起考试</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>考试列表</h2>
+            <div class="chips" style="margin-left:auto" aria-label="按状态筛选考试">
+              <button class="chip" type="button" data-efilter="all" aria-pressed="true">全部</button>
+              <button class="chip" type="button" data-efilter="pending" aria-pressed="false">待阅卷</button>
+              <button class="chip" type="button" data-efilter="ongoing" aria-pressed="false">进行中</button>
+              <button class="chip" type="button" data-efilter="graded" aria-pressed="false">已结束</button>
+            </div>
+          </div>
+          <div class="card-body" style="padding-top:4px">
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">全部考试列表</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">考试</th>
+                    <th scope="col">班级</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">阅卷进度</th>
+                    <th scope="col">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="examBodyFull"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-grading" hidden aria-labelledby="gradingTitle">
+        <div class="view-head">
+          <div>
+            <h1 id="gradingTitle">阅卷</h1>
+            <p>待复核 42 份 · 平均等待 2.4 小时 · 今日已复核 26 份</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary" type="button" data-review="低置信复核队列">开始复核</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>低置信复核队列</h2>
+            <span class="hint">按等待时长排序</span>
+          </div>
+          <div class="card-body" style="padding-top:4px">
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">低置信答卷复核队列</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">考试</th>
+                    <th scope="col">题目</th>
+                    <th scope="col">等待</th>
+                    <th scope="col">置信度</th>
+                    <th scope="col">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="data-row">
+                    <td><span class="exam-name">期中测验 · 七年级数学</span><span class="exam-sub">七年级 3 班</span></td>
+                    <td>第 18 题</td><td>2.4 小时</td>
+                    <td><span class="status st-warn">0.52</span></td>
+                    <td><button class="row-toggle" type="button" data-review="期中测验 · 第 18 题">复核</button></td>
+                  </tr>
+                  <tr class="data-row">
+                    <td><span class="exam-name">单元测 · 一元一次方程</span><span class="exam-sub">七年级 4 班</span></td>
+                    <td>第 12 题</td><td>1.6 小时</td>
+                    <td><span class="status st-warn">0.57</span></td>
+                    <td><button class="row-toggle" type="button" data-review="单元测 · 第 12 题">复核</button></td>
+                  </tr>
+                  <tr class="data-row">
+                    <td><span class="exam-name">周测 · 整式的加减</span><span class="exam-sub">七年级 3 班</span></td>
+                    <td>第 9 题</td><td>0.8 小时</td>
+                    <td><span class="status st-gray">0.59</span></td>
+                    <td><button class="row-toggle" type="button" data-review="周测 · 第 9 题">复核</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-tutor" hidden aria-labelledby="tutorTitle">
+        <div class="view-head">
+          <div>
+            <h1 id="tutorTitle">小E 会话</h1>
+            <p>本周 326 次会话 · 待处理反馈 5 条 · 引用缺失 2 条</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>最近会话</h2>
+            <span class="hint">按反馈状态标记</span>
+          </div>
+          <div class="card-body" style="padding-top:4px">
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">最近的小E 会话</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">会话</th>
+                    <th scope="col">班级</th>
+                    <th scope="col">意图</th>
+                    <th scope="col">时间</th>
+                    <th scope="col">反馈</th>
+                    <th scope="col">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="data-row">
+                    <td><span class="cell-strong">#1284</span></td><td>七年级 3 班</td><td>知识问答</td><td>10:24</td>
+                    <td><span class="tag tag-warn">不准确</span></td>
+                    <td><button class="row-toggle" type="button" data-chat="1284">查看</button></td>
+                  </tr>
+                  <tr class="data-row">
+                    <td><span class="cell-strong">#1281</span></td><td>七年级 4 班</td><td>情绪支持</td><td>09:58</td>
+                    <td><span class="tag tag-gray">—</span></td>
+                    <td><button class="row-toggle" type="button" data-chat="1281">查看</button></td>
+                  </tr>
+                  <tr class="data-row">
+                    <td><span class="cell-strong">#1277</span></td><td>七年级 3 班</td><td>出题练习</td><td>昨天 20:12</td>
+                    <td><span class="tag tag-warn">引用缺失</span></td>
+                    <td><button class="row-toggle" type="button" data-chat="1277">查看</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="backdrop" id="modalBackdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalDesc">
+    <div class="modal-head">
+      <div>
+        <h3 id="modalTitle">AI 出题</h3>
+        <p id="modalDesc">按知识点与难度生成题目，生成后进入待审列表。</p>
+      </div>
+      <button class="modal-close" type="button" id="modalClose" aria-label="关闭弹窗">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <form id="quickForm">
+      <div class="modal-body">
+        <div class="field">
+          <label for="quickName">名称</label>
+          <input id="quickName" name="name" type="text" placeholder="例如：一元一次方程 · 基础巩固" required />
+        </div>
+        <div class="field">
+          <label for="quickClass">班级</label>
+          <select id="quickClass" name="klass">
+            <option>七年级 3 班</option>
+            <option>七年级 4 班</option>
+          </select>
+        </div>
+        <div class="form-note">演示环境：提交后不会产生真实任务，仅提示操作结果。</div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" id="modalCancel">取消</button>
+        <button class="btn btn-primary" type="submit">确认创建</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ================== 示例数据 ================== */
+  var CLASSES = {
+    "G7-3": {
+      name: "七年级 3 班",
+      students: 42,
+      mastery: 72,
+      note: "较上周提升 4 个百分点，几何模块仍需巩固。",
+      label: "整体达到课标要求",
+      dims: [["数与代数", 78], ["图形与几何", 64], ["统计与概率", 81]],
+      weak: [["一元一次方程", 58, 17], ["几何图形初步", 61, 14], ["整式的加减", 66, 11], ["数据的收集与整理", 71, 8]]
+    },
+    "G7-4": {
+      name: "七年级 4 班",
+      students: 40,
+      mastery: 68,
+      note: "较上周提升 1 个百分点，方程应用题失分集中。",
+      label: "接近课标要求",
+      dims: [["数与代数", 71], ["图形与几何", 62], ["统计与概率", 74]],
+      weak: [["一元一次方程", 52, 20], ["整式的加减", 60, 15], ["几何图形初步", 63, 12], ["数据的收集与整理", 69, 9]]
+    }
+  };
+
+  var TODOS = {
+    review: [
+      { id: "r1", title: "期中测验 · 第 18 题", meta: "七年级 3 班 · 主观题 · 等待 2.4 小时", tag: "低置信", tone: "warn" },
+      { id: "r2", title: "单元测 · 一元一次方程 · 第 12 题", meta: "七年级 4 班 · 3 份答案相近", tag: "待复核", tone: "blue" },
+      { id: "r3", title: "周测 · 整式的加减 · 第 9 题", meta: "七年级 3 班 · 参考答案待确认", tag: "争议", tone: "gray" }
+    ],
+    question: [
+      { id: "q1", title: "AI 生成 · 一元一次方程 6 题", meta: "难度 0.55 · 自动验算通过", tag: "待审", tone: "blue" },
+      { id: "q2", title: "导入 · 几何图形初步 12 题", meta: "来源：期中复习资料.docx", tag: "待审", tone: "blue" },
+      { id: "q3", title: "AI 生成 · 整式的加减 4 题", meta: "1 题重复，已自动合并", tag: "待审", tone: "warn" }
+    ],
+    feedback: [
+      { id: "f1", title: "小E 回答被标记为「不准确」", meta: "七年级 3 班 · 知识点：方程移项", tag: "待处理", tone: "warn" },
+      { id: "f2", title: "小E 回答引用缺失", meta: "七年级 4 班 · 会话 #1284", tag: "待处理", tone: "gray" }
+    ]
+  };
+
+  var COUNTERS = { review: 42, question: 18, feedback: 5 };
+
+  var EXAMS = [
+    { id: "e1", name: "期中测验 · 七年级数学", klass: "七年级 3 班", status: "pending", progress: 35, detail: "25 题 · 42 人参考 · 已判 15 人 · 平均等待 2.4 小时", action: "继续阅卷" },
+    { id: "e2", name: "单元测 · 一元一次方程", klass: "七年级 4 班", status: "ongoing", progress: 0, detail: "18 题 · 40 人 · 剩余 32 分钟", action: "查看" },
+    { id: "e3", name: "周测 · 整式的加减", klass: "七年级 3 班", status: "graded", progress: 100, detail: "20 题 · 42 人 · 平均分 78.6", action: "查看报告" },
+    { id: "e4", name: "期末模拟卷（草稿）", klass: "—", status: "draft", progress: 0, detail: "尚未发布 · 24 题已选", action: "继续编辑" }
+  ];
+
+  var STATUS_META = {
+    pending: { text: "待阅卷", cls: "st-warn" },
+    ongoing: { text: "进行中", cls: "st-blue" },
+    graded: { text: "已结束", cls: "st-green" },
+    draft: { text: "草稿", cls: "st-gray" }
+  };
+
+  var state = {
+    klass: "G7-3",
+    tab: "review",
+    filter: "all",
+    query: "",
+    done: Object.create(null),
+    expanded: Object.create(null)
+  };
+
+  /* ================== 工具 ================== */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(str) {
+    return String(str).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  var toastTimer = null;
+  function toast(message) {
+    var el = $("#toast");
+    el.textContent = message;
+    el.classList.add("show");
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () {
+      el.classList.remove("show");
+    }, 2200);
+  }
+
+  /* ================== 指标卡 ================== */
+  function renderKpis() {
+    var cls = CLASSES[state.klass];
+    var cards = [
+      { label: "待审题目", value: COUNTERS.question, unit: "题", note: "较昨日 +3", ico: "ico-blue",
+        svg: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>' },
+      { label: "待复核答卷", value: COUNTERS.review, unit: "份", note: "平均等待 2.4 小时", ico: "ico-amber",
+        svg: '<path d="m4 13 4 4L20 5"/><path d="M20 13v6H4v-6"/>' },
+      { label: "本周组卷", value: 6, unit: "份", note: "覆盖 3 个知识点组", ico: "ico-gray",
+        svg: '<path d="M7 3h7l4 4v14H7z"/><path d="M10 13h6M10 17h6"/>' },
+      { label: "班级掌握度", value: cls.mastery, unit: "%", note: "较上周 +4", ico: "ico-green",
+        svg: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>' }
+    ];
+
+    $("#kpiGrid").innerHTML = cards.map(function (c) {
+      return '<div class="kpi">' +
+        '<div class="kpi-top"><span class="kpi-label">' + c.label + '</span>' +
+        '<span class="kpi-ico ' + c.ico + '" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">' + c.svg + '</svg></span></div>' +
+        '<div class="kpi-value">' + c.value + '<small>' + c.unit + '</small></div>' +
+        '<div class="kpi-note">' + c.note + '</div>' +
+      '</div>';
+    }).join("");
+
+    $all("[data-count]").forEach(function (el) {
+      var key = el.getAttribute("data-count");
+      el.textContent = COUNTERS[key];
+    });
+  }
+
+  /* ================== 待办 ================== */
+  function renderTodos() {
+    var list = TODOS[state.tab] || [];
+    var q = state.query.trim().toLowerCase();
+    if (q) {
+      list = list.filter(function (t) {
+        return (t.title + " " + t.meta).toLowerCase().indexOf(q) > -1;
+      });
+    }
+
+    var box = $("#todoList");
+    if (!list.length) {
+      box.innerHTML = '<div class="empty">没有匹配的待办' + (q ? "：" + esc(state.query) : "") + '</div>';
+      $("#listHint").textContent = "共 0 条";
+      return;
+    }
+
+    box.innerHTML = list.map(function (t) {
+      var done = !!state.done[t.id];
+      return '<label class="todo' + (done ? " done" : "") + '">' +
+        '<input type="checkbox" data-id="' + t.id + '" data-type="' + state.tab + '"' + (done ? " checked" : "") + ' />' +
+        '<span class="todo-main"><span class="todo-title">' + esc(t.title) + '</span>' +
+        '<span class="todo-meta">' + esc(t.meta) + '</span></span>' +
+        '<span class="tag tag-' + t.tone + '">' + esc(t.tag) + '</span>' +
+      '</label>';
+    }).join("");
+
+    var tabName = { review: "复核", question: "审题", feedback: "反馈" }[state.tab];
+    $("#listHint").textContent = "本页显示 " + list.length + " 条 · " + tabName + "共 " + COUNTERS[state.tab] + " 条";
+  }
+
+  $("#todoList").addEventListener("change", function (event) {
+    var input = event.target;
+    if (!input || input.tagName !== "INPUT") return;
+    var id = input.getAttribute("data-id");
+    var type = input.getAttribute("data-type");
+    if (!id || !type) return;
+
+    if (input.checked) {
+      if (!state.done[id]) {
+        state.done[id] = true;
+        COUNTERS[type] = Math.max(0, COUNTERS[type] - 1);
+      }
+    } else {
+      if (state.done[id]) {
+        delete state.done[id];
+        COUNTERS[type] = COUNTERS[type] + 1;
+      }
+    }
+    renderTodos();
+    renderKpis();
+  });
+
+  $("#viewAll").addEventListener("click", function () {
+    toast("完整列表将在接入后端后开放（演示）");
+  });
+
+  /* ================== 标签页 ================== */
+  var tabs = $all(".tab");
+  function selectTab(tab) {
+    state.tab = tab;
+    tabs.forEach(function (btn) {
+      var on = btn.getAttribute("data-tab") === tab;
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+      btn.setAttribute("tabindex", on ? "0" : "-1");
+    });
+    var panel = $("#todoPanel");
+    if (panel) panel.setAttribute("aria-labelledby", "tab-" + tab);
+    renderTodos();
+  }
+
+  tabs.forEach(function (btn, index) {
+    btn.addEventListener("click", function () {
+      selectTab(btn.getAttribute("data-tab"));
+    });
+    btn.addEventListener("keydown", function (event) {
+      var next = null;
+      if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+      if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+      if (event.key === "Home") next = 0;
+      if (event.key === "End") next = tabs.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        tabs[next].focus();
+        selectTab(tabs[next].getAttribute("data-tab"));
+      }
+    });
+  });
+
+  /* ================== 掌握度 ================== */
+  function renderMastery() {
+    var cls = CLASSES[state.klass];
+    var donut = $("#donut");
+    donut.style.setProperty("--p", cls.mastery);
+    donut.setAttribute("aria-label", "班级平均掌握度 " + cls.mastery + "%");
+    $("#donutValue").innerHTML = cls.mastery + "<small>%</small>";
+    $("#masteryLabel").textContent = cls.label;
+    $("#masteryNote").textContent = cls.note;
+
+    $("#dimBars").innerHTML = cls.dims.map(function (d) {
+      return '<div class="dim-row">' +
+        '<span class="dim-name" title="' + esc(d[0]) + '">' + esc(d[0]) + '</span>' +
+        '<span class="bar"><span style="width:' + d[1] + '%"></span></span>' +
+        '<span class="dim-val">' + d[1] + '%</span>' +
+      '</div>';
+    }).join("");
+
+    $("#weakList").innerHTML = cls.weak.map(function (w) {
+      return '<button class="weak-item" type="button" data-kp="' + esc(w[0]) + '">' +
+        '<span class="weak-name">' + esc(w[0]) + '</span>' +
+        '<span class="bar"><span style="width:' + w[1] + '%"></span></span>' +
+        '<span class="weak-num">' + w[2] + ' 人</span>' +
+      '</button>';
+    }).join("");
+  }
+
+  $("#classSelect").addEventListener("change", function (event) {
+    state.klass = event.target.value;
+    renderMastery();
+    renderKpis();
+    toast("已切换到 " + CLASSES[state.klass].name);
+  });
+
+  $("#weakList").addEventListener("click", function (event) {
+    var btn = event.target.closest(".weak-item");
+    if (!btn) return;
+    toast("已将「" + btn.getAttribute("data-kp") + "」加入下节课重点（演示）");
+  });
+
+  /* ================== 考试表 ================== */
+  function renderExams() {
+    var rows = EXAMS.filter(function (e) {
+      return state.filter === "all" || e.status === state.filter;
+    });
+
+    if (!rows.length) {
+      $("#examBody").innerHTML = '<tr><td colspan="4"><div class="empty">当前筛选下没有考试</div></td></tr>';
+      return;
+    }
+
+    $("#examBody").innerHTML = rows.map(function (e) {
+      var meta = STATUS_META[e.status];
+      var expanded = !!state.expanded[e.id];
+      var prog = e.status === "draft"
+        ? '<span style="color:#98a2b3">—</span>'
+        : '<div class="prog"><span class="bar"><span style="width:' + e.progress + '%"></span></span><span>' + e.progress + '%</span></div>';
+
+      return '<tr class="data-row">' +
+        '<td><span class="exam-name" title="' + esc(e.name) + '">' + esc(e.name) + '</span>' +
+        '<span class="exam-sub">' + esc(e.klass) + '</span></td>' +
+        '<td><span class="status ' + meta.cls + '">' + meta.text + '</span></td>' +
+        '<td>' + prog + '</td>' +
+        '<td style="white-space:nowrap">' +
+          '<button class="row-toggle" type="button" data-expand="' + e.id + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-controls="detail-' + e.id + '">' +
+            '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' +
+            '详情' +
+          '</button>' +
+        '</td>' +
+      '</tr>' +
+      '<tr class="detail-row" id="detail-' + e.id + '"' + (expanded ? "" : " hidden") + '>' +
+        '<td class="detail-cell" colspan="4">' +
+          '<div class="detail-grid"><span>参考信息：<b>' + esc(e.detail) + '</b></span></div>' +
+          '<div class="detail-actions"><button class="btn" type="button" data-exam-action="' + e.id + '">' + esc(e.action) + '</button></div>' +
+        '</td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  $("#examBody").addEventListener("click", function (event) {
+    var toggle = event.target.closest("[data-expand]");
+    if (toggle) {
+      var id = toggle.getAttribute("data-expand");
+      var row = document.getElementById("detail-" + id);
+      var open = toggle.getAttribute("aria-expanded") === "true";
+      toggle.setAttribute("aria-expanded", open ? "false" : "true");
+      if (row) row.hidden = open;
+      state.expanded[id] = !open;
+      return;
+    }
+    var action = event.target.closest("[data-exam-action]");
+    if (action) {
+      var exam = EXAMS.filter(function (e) { return e.id === action.getAttribute("data-exam-action"); })[0];
+      toast((exam ? exam.name : "考试") + " · " + (exam ? exam.action : "操作") + "（演示）");
+    }
+  });
+
+  $all("[data-filter]").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      state.filter = chip.getAttribute("data-filter");
+      $all("[data-filter]").forEach(function (c) {
+        c.setAttribute("aria-pressed", c === chip ? "true" : "false");
+      });
+      renderExams();
+    });
+  });
+
+  /* ================== 搜索 ================== */
+  $("#searchInput").addEventListener("input", function (event) {
+    state.query = event.target.value || "";
+    renderTodos();
+  });
+
+  /* ================== 弹窗 ================== */
+  var lastTrigger = null;
+  var modal = $("#modalBackdrop");
+
+  function openModal(title, desc, trigger) {
+    lastTrigger = trigger || null;
+    $("#modalTitle").textContent = title;
+    $("#modalDesc").textContent = desc;
+    $("#quickName").value = "";
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+    window.setTimeout(function () { $("#quickName").focus(); }, 20);
+  }
+
+  function closeModal() {
+    modal.hidden = true;
+    document.body.style.overflow = "";
+    if (lastTrigger && typeof lastTrigger.focus === "function") lastTrigger.focus();
+    lastTrigger = null;
+  }
+
+  $all("[data-action]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var action = btn.getAttribute("data-action");
+      if (action === "AI 出题") {
+        openModal("AI 出题", "按知识点与难度生成题目，生成后进入待审列表。", btn);
+      } else if (action === "新建试卷") {
+        openModal("新建试卷", "从题库选题或使用 AI 生成，保存后进入草稿。", btn);
+      } else if (action === "发起考试") {
+        openModal("发起考试", "选择试卷与班级，设置时间后发布。", btn);
+      }
+    });
+  });
+
+  $("#goGrading").addEventListener("click", function () {
+    switchView("grading");
+    toast("已进入阅卷队列（演示）");
+  });
+
+  $("#modalClose").addEventListener("click", closeModal);
+  $("#modalCancel").addEventListener("click", closeModal);
+  modal.addEventListener("click", function (event) {
+    if (event.target === modal) closeModal();
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !modal.hidden) closeModal();
+  });
+
+  $("#quickForm").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var name = $("#quickName").value.trim();
+    if (!name) {
+      $("#quickName").focus();
+      toast("请先填写名称");
+      return;
+    }
+    var title = $("#modalTitle").textContent;
+    closeModal();
+    toast(title + "「" + name + "」已提交（演示）");
+  });
+
+  $("#notifyBtn").addEventListener("click", function () {
+    toast("2 条未读通知：期中测验阅卷完成、2 道题待复核");
+  });
+
+  /* ================== 多视图切换 ================== */
+  var VIEW_META = {
+    dashboard: { title: "工作台", crumb: "工作台" },
+    questions: { title: "题库", crumb: "题库" },
+    exams: { title: "试卷与考试", crumb: "试卷与考试" },
+    grading: { title: "阅卷", crumb: "阅卷" },
+    tutor: { title: "小E 会话", crumb: "小E 会话" }
+  };
+
+  function switchView(name, skipScroll) {
+    if (!VIEW_META[name]) name = "dashboard";
+    Object.keys(VIEW_META).forEach(function (key) {
+      var section = document.getElementById("view-" + key);
+      if (section) section.hidden = key !== name;
+    });
+    $all(".nav-item").forEach(function (item) {
+      if (item.getAttribute("data-view") === name) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    });
+    var crumb = $("#crumbCurrent");
+    if (crumb) crumb.textContent = VIEW_META[name].crumb;
+    document.title = VIEW_META[name].title + " · E 教千问";
+    if (window.history && history.replaceState) history.replaceState(null, "", "#" + name);
+    if (!skipScroll) window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  $all(".nav-item").forEach(function (item) {
+    item.addEventListener("click", function (event) {
+      event.preventDefault();
+      switchView(item.getAttribute("data-view"));
+    });
+  });
+
+  window.addEventListener("hashchange", function () {
+    switchView((location.hash || "#dashboard").replace("#", ""), true);
+  });
+
+  /* ================== 题库视图 ================== */
+  var QUESTIONS = [
+    { id: "Q-1284", stem: "若 2x+3=11，则 x 的值为（ ）", kp: "一元一次方程", diff: "0.62", status: "published" },
+    { id: "Q-1283", stem: "下列整式中，与 3a²b 是同类项的是（ ）", kp: "整式的加减", diff: "0.58", status: "pending" },
+    { id: "Q-1282", stem: "∠AOB=90°，OC 平分∠AOB，求∠AOC 的度数", kp: "几何图形初步", diff: "0.45", status: "pending" },
+    { id: "Q-1281", stem: "某班 40 名学生身高的众数是 165cm，其意义是（ ）", kp: "数据的收集与整理", diff: "0.71", status: "published" },
+    { id: "Q-1280", stem: "解方程：3(x-2)=2x+1", kp: "一元一次方程", diff: "0.66", status: "published" },
+    { id: "Q-1279", stem: "用代数式表示：a 的 2 倍与 b 的差", kp: "整式的加减", diff: "0.74", status: "draft" }
+  ];
+  var Q_STATUS = {
+    published: { text: "已发布", cls: "st-green" },
+    pending: { text: "待审", cls: "st-warn" },
+    draft: { text: "草稿", cls: "st-gray" }
+  };
+  var qFilter = "all";
+
+  function renderQuestions() {
+    var rows = QUESTIONS.filter(function (q) {
+      return qFilter === "all" || q.status === qFilter;
+    });
+    var body = $("#questionBody");
+    if (!body) return;
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5"><div class="empty">没有符合条件的题目</div></td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(function (q) {
+      var s = Q_STATUS[q.status];
+      return '<tr class="data-row">' +
+        '<td><span class="exam-name" title="' + esc(q.stem) + '">' + esc(q.stem) + '</span><span class="exam-sub">' + q.id + '</span></td>' +
+        '<td>' + esc(q.kp) + '</td>' +
+        '<td class="diff">' + q.diff + '</td>' +
+        '<td><span class="status ' + s.cls + '">' + s.text + '</span></td>' +
+        '<td style="white-space:nowrap"><button class="row-toggle" type="button" data-qview="' + q.id + '">查看</button></td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  $all("[data-qfilter]").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      qFilter = chip.getAttribute("data-qfilter");
+      $all("[data-qfilter]").forEach(function (c) {
+        c.setAttribute("aria-pressed", c === chip ? "true" : "false");
+      });
+      renderQuestions();
+    });
+  });
+
+  $("#questionBody").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-qview]");
+    if (btn) toast("题目 " + btn.getAttribute("data-qview") + " 详情（演示）");
+  });
+
+  /* ================== 试卷与考试视图 ================== */
+  var examFilterFull = "all";
+
+  function renderExamFull() {
+    var rows = EXAMS.filter(function (e) {
+      return examFilterFull === "all" || e.status === examFilterFull;
+    });
+    var body = $("#examBodyFull");
+    if (!body) return;
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5"><div class="empty">当前筛选下没有考试</div></td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(function (e) {
+      var meta = STATUS_META[e.status];
+      var prog = e.status === "draft"
+        ? '<span style="color:#98a2b3">—</span>'
+        : '<div class="prog"><span class="bar"><span style="width:' + e.progress + '%"></span></span><span>' + e.progress + '%</span></div>';
+      return '<tr class="data-row">' +
+        '<td><span class="exam-name">' + esc(e.name) + '</span><span class="exam-sub">' + esc(e.detail) + '</span></td>' +
+        '<td>' + esc(e.klass) + '</td>' +
+        '<td><span class="status ' + meta.cls + '">' + meta.text + '</span></td>' +
+        '<td>' + prog + '</td>' +
+        '<td><button class="row-toggle" type="button" data-exam-action="' + e.id + '">' + esc(e.action) + '</button></td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  $all("[data-efilter]").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      examFilterFull = chip.getAttribute("data-efilter");
+      $all("[data-efilter]").forEach(function (c) {
+        c.setAttribute("aria-pressed", c === chip ? "true" : "false");
+      });
+      renderExamFull();
+    });
+  });
+
+  $("#examBodyFull").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-exam-action]");
+    if (!btn) return;
+    var exam = EXAMS.filter(function (e) { return e.id === btn.getAttribute("data-exam-action"); })[0];
+    toast((exam ? exam.name : "考试") + " · " + (exam ? exam.action : "操作") + "（演示）");
+  });
+
+  /* ================== 阅卷 / 小E 占位操作 ================== */
+  document.addEventListener("click", function (event) {
+    var review = event.target.closest ? event.target.closest("[data-review]") : null;
+    if (review) {
+      toast("打开复核：" + review.getAttribute("data-review") + "（演示）");
+      return;
+    }
+    var chat = event.target.closest ? event.target.closest("[data-chat]") : null;
+    if (chat) {
+      toast("打开会话 #" + chat.getAttribute("data-chat") + "（演示）");
+    }
+  });
+
+  /* ================== 初始化 ================== */
+  renderKpis();
+  renderTodos();
+  renderMastery();
+  renderExams();
+  renderQuestions();
+  renderExamFull();
+  selectTab("review");
+  switchView((location.hash || "#dashboard").replace("#", ""), true);
+})();
+</script>
+</body>
+</html>

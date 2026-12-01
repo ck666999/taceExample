@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>题目详情 · E 教千问</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-page="questions" data-title="题目详情">
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="shell">
+  <div id="sidebarHost"></div>
+  <div class="content">
+    <div id="topbarHost"></div>
+    <main id="main">
+      <a class="link-btn" href="questions.html" style="display:inline-block;margin-bottom:10px">← 返回题库</a>
+
+      <section class="page-head">
+        <div>
+          <h1>题目详情</h1>
+          <p>#Q-10231 · 一元一次方程 · 单选题 · 更新于 2026-11-28</p>
+        </div>
+      </section>
+
+      <div class="split">
+        <div>
+          <article class="card">
+            <div class="card-head">
+              <h2>题目内容</h2>
+              <span class="hint">来源：单元测 · 一元一次方程</span>
+            </div>
+            <div class="card-body">
+              <div class="q-meta">
+                <span class="tag tag-blue">一元一次方程</span>
+                <span class="tag tag-gray">单选题</span>
+                <span class="tag tag-warn">难度：易</span>
+                <span class="tag tag-gray">来源：单元测</span>
+                <span class="tag tag-gray">版本 v3</span>
+              </div>
+              <p class="q-stem">若 2x + 3 = 11，则 x 的值为（　）</p>
+              <ul class="q-options">
+                <li>A. 2</li>
+                <li>B. 4</li>
+                <li>C. 6</li>
+                <li>D. 8</li>
+              </ul>
+              <div class="q-answer">
+                <b>答案：</b>B（x = 4）<br>
+                <b>解析：</b>移项得 2x = 11 − 3 = 8，两边同时除以 2，得 x = 4。本题考查一元一次方程的解法与等式性质。
+              </div>
+            </div>
+          </article>
+
+          <article class="card mt-16">
+            <div class="card-head">
+              <h2>相似题推荐</h2>
+              <span class="hint">同知识点 · 近 90 天使用过</span>
+            </div>
+            <div class="card-body" style="padding-top:4px">
+              <div class="list" id="similarList">
+                <div class="list-row">
+                  <span class="list-main">
+                    <span class="list-title">若 3x − 2 = 10，则 x 的值为（　）</span>
+                    <span class="list-meta">一元一次方程 · 难度 易 · 正确率 86%</span>
+                  </span>
+                  <button class="btn btn-sm" type="button" data-replace="若 3x − 2 = 10，则 x 的值为（　）">替换</button>
+                </div>
+                <div class="list-row">
+                  <span class="list-main">
+                    <span class="list-title">化简 2(a + 3) − 4 的结果是（　）</span>
+                    <span class="list-meta">整式的加减 · 难度 中 · 正确率 74%</span>
+                  </span>
+                  <button class="btn btn-sm" type="button" data-replace="化简 2(a + 3) − 4 的结果是（　）">替换</button>
+                </div>
+                <div class="list-row">
+                  <span class="list-main">
+                    <span class="list-title">解方程 (x + 1) ÷ 2 = 3，则 x 的值为（　）</span>
+                    <span class="list-meta">一元一次方程 · 难度 中 · 正确率 69%</span>
+                  </span>
+                  <button class="btn btn-sm" type="button" data-replace="解方程 (x + 1) ÷ 2 = 3，则 x 的值为（　）">替换</button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card mt-16">
+            <div class="card-head">
+              <h2>操作日志</h2>
+              <span class="hint">最近记录在前</span>
+            </div>
+            <div class="card-body">
+              <ul class="timeline" id="logList">
+                <li><time>2026-11-28 09:12</time>李老师 导入题目，系统完成格式校验</li>
+                <li><time>2026-11-27 18:30</time>AI 生成初稿，自动验算通过</li>
+                <li><time>2026-11-27 18:28</time>创建题目，来源：单元测 · 一元一次方程</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+
+        <aside>
+          <article class="card">
+            <div class="card-head">
+              <h2>审题面板</h2>
+              <span class="spacer" id="statusWrap"><span class="status st-warn">待审</span></span>
+            </div>
+            <div class="card-body">
+              <div class="row" style="justify-content:space-between;padding:4px 0"><span class="muted">审题人</span><span>李老师</span></div>
+              <div class="row" style="justify-content:space-between;padding:4px 0"><span class="muted">题型</span><span>单选题</span></div>
+              <div class="row" style="justify-content:space-between;padding:4px 0"><span class="muted">知识点</span><span>一元一次方程</span></div>
+              <div class="row" style="justify-content:space-between;padding:4px 0"><span class="muted">版本</span><span class="mono">v3</span></div>
+
+              <div class="notice notice-warn mt-12" id="reviewNote">题目处于待审状态，审核通过后将进入题库并可用于组卷。</div>
+
+              <div style="display:grid;gap:8px;margin-top:14px">
+                <button class="btn btn-primary" type="button" id="btnApprove">通过</button>
+                <button class="btn" type="button" id="btnReject">驳回</button>
+                <button class="btn" type="button" id="btnPublish">发布</button>
+                <button class="btn btn-danger" type="button" id="btnVoid">作废</button>
+              </div>
+
+              <div id="rejectBox" hidden>
+                <div class="field mt-12">
+                  <label for="rejectReason">驳回原因</label>
+                  <textarea class="textarea" id="rejectReason" placeholder="请说明需要修改的问题，例如：解析步骤缺失"></textarea>
+                  <div class="error-text" id="rejectError"></div>
+                </div>
+              </div>
+
+              <div class="hint mt-8">所有操作仅影响当前原型演示数据。</div>
+            </div>
+          </article>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var esc = EJ.esc, $ = EJ.$, $$ = EJ.$$;
+
+  var STATUS = {
+    pending: { text: "待审", cls: "st-warn", note: "题目处于待审状态，审核通过后将进入题库并可用于组卷。", tone: "notice-warn" },
+    rejected: { text: "已驳回", cls: "st-red", note: "题目已被驳回，修改内容后可重新提交审核。", tone: "notice-danger" },
+    published: { text: "已发布", cls: "st-green", note: "题目已发布，可在组卷与抽题中使用。", tone: "notice-info" },
+    void: { text: "已作废", cls: "st-gray", note: "题目已作废，不再参与组卷与抽题。", tone: "notice-info" }
+  };
+
+  var state = { status: "pending", logSeq: 0 };
+  var statusWrap = $("#statusWrap");
+  var reviewNote = $("#reviewNote");
+  var rejectBox = $("#rejectBox");
+  var rejectReason = $("#rejectReason");
+  var rejectError = $("#rejectError");
+  var logList = $("#logList");
+
+  function renderStatus() {
+    var s = STATUS[state.status];
+    statusWrap.innerHTML = '<span class="status ' + s.cls + '">' + s.text + '</span>';
+    reviewNote.className = "notice " + s.tone + " mt-12";
+    reviewNote.textContent = s.note;
+  }
+
+  function renderButtons() {
+    var locked = state.status === "published" || state.status === "void";
+    $("#btnApprove").disabled = locked;
+    $("#btnReject").disabled = locked || state.status === "rejected";
+    $("#btnPublish").disabled = locked;
+    $("#btnVoid").disabled = locked;
+    if (locked) rejectBox.hidden = true;
+  }
+
+  function nowLabel() {
+    state.logSeq += 1;
+    var minutes = 24 + state.logSeq;
+    var hour = 10 + Math.floor(minutes / 60);
+    var minute = minutes % 60;
+    return "2026-11-28 " + (hour < 10 ? "0" : "") + hour + ":" + (minute < 10 ? "0" : "") + minute;
+  }
+
+  function addLog(text) {
+    var li = document.createElement("li");
+    li.innerHTML = "<time>" + nowLabel() + "</time>" + esc(text);
+    logList.insertBefore(li, logList.firstChild);
+  }
+
+  function setStatus(next) {
+    state.status = next;
+    renderStatus();
+    renderButtons();
+  }
+
+  $("#btnApprove").addEventListener("click", function () {
+    if (state.status === "published" || state.status === "void") return;
+    setStatus("published");
+    addLog("李老师 审核通过，题目已发布");
+    EJ.toast("审核通过，题目已发布");
+  });
+
+  $("#btnReject").addEventListener("click", function () {
+    if (state.status === "published" || state.status === "void") return;
+    rejectBox.hidden = false;
+    var reason = rejectReason.value.trim();
+    if (!reason) {
+      rejectError.textContent = "请填写驳回原因后再提交";
+      rejectReason.focus();
+      return;
+    }
+    rejectError.textContent = "";
+    setStatus("rejected");
+    addLog("李老师 驳回题目，原因：" + reason);
+    rejectReason.value = "";
+    rejectBox.hidden = true;
+    EJ.toast("已驳回该题目");
+  });
+
+  $("#btnPublish").addEventListener("click", function () {
+    if (state.status === "published" || state.status === "void") return;
+    setStatus("published");
+    addLog("李老师 发布题目至题库");
+    EJ.toast("题目已发布");
+  });
+
+  $("#btnVoid").addEventListener("click", function () {
+    if (state.status === "published" || state.status === "void") return;
+    EJ.openModal({
+      title: "确认作废该题？",
+      desc: "作废后题目将从题库和组卷候选中移除。",
+      okText: "确认作废",
+      size: "lg",
+      body: '<div class="notice notice-danger">#Q-10231 · 一元一次方程 · 单选题<br>此操作在原型中不可撤销，请确认后继续。</div>',
+      onOk: function () {
+        setStatus("void");
+        addLog("李老师 作废题目");
+        EJ.toast("题目已作废");
+      }
+    });
+  });
+
+  rejectReason.addEventListener("input", function () {
+    if (rejectReason.value.trim()) rejectError.textContent = "";
+  });
+
+  $("#similarList").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-replace]");
+    if (!btn) return;
+    var title = btn.getAttribute("data-replace");
+    EJ.toast("已用相似题「" + title + "」替换当前题目（演示）");
+  });
+
+  renderStatus();
+  renderButtons();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>阅卷 · E 教千问</title>
+<link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="grading" data-title="阅卷">
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="shell">
+  <div id="sidebarHost"></div>
+  <div class="content">
+    <div id="topbarHost"></div>
+    <main id="main">
+      <section class="page-head">
+        <div>
+          <h1>阅卷</h1>
+          <p>李老师 · 期中测验 · 七年级数学（3 班）· 2026-11-28</p>
+        </div>
+        <div class="actions">
+          <a class="btn" href="exams.html">返回考试</a>
+        </div>
+      </section>
+
+      <section class="kpis" aria-label="阅卷指标">
+        <div class="kpi"><div class="kpi-label">待复核</div><div class="kpi-value" id="kpiPending">42<small>份</small></div><div class="kpi-note">平均等待 2.4 小时</div></div>
+        <div class="kpi"><div class="kpi-label">今日已复核</div><div class="kpi-value" id="kpiToday">26<small>份</small></div><div class="kpi-note">较昨日 +8</div></div>
+        <div class="kpi"><div class="kpi-label">平均置信度</div><div class="kpi-value" id="kpiConf">0.61</div><div class="kpi-note">低于 0.60 需人工确认</div></div>
+        <div class="kpi"><div class="kpi-label">超时</div><div class="kpi-value" id="kpiTimeout">3<small>份</small></div><div class="kpi-note">等待超过 3 小时</div></div>
+      </section>
+
+      <section class="card" style="margin-bottom:16px" aria-label="阅卷进度看板">
+        <div class="card-head">
+          <h2>阅卷进度看板</h2>
+          <span class="hint">按题统计 AI 初评完成度</span>
+        </div>
+        <div class="card-body">
+          <div class="grid-3" id="progressBoard"></div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="复核队列">
+        <div class="card-head">
+          <h2>复核队列</h2>
+          <div class="chips spacer" id="queueChips" aria-label="按复核状态筛选">
+            <button class="chip" type="button" data-queue="all" aria-pressed="true">全部</button>
+            <button class="chip" type="button" data-queue="low" aria-pressed="false">低置信（&lt;0.60）</button>
+            <button class="chip" type="button" data-queue="timeout" aria-pressed="false">超时</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding-top:4px">
+          <div class="table-wrap">
+            <table>
+              <caption class="sr-only">待复核队列</caption>
+              <thead>
+                <tr><th>匿名学生</th><th>考试与题号</th><th>AI 给分 / 满分</th><th>置信度</th><th>等待时长</th><th>操作</th></tr>
+              </thead>
+              <tbody id="queueBody"></tbody>
+            </table>
+          </div>
+          <p class="hint" id="queueHint" style="margin:10px 0 0"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var esc = EJ.esc, $ = EJ.$, $$ = EJ.$$;
+
+  var ROWS = [
+    {
+      id: "g1", student: "学生 A", exam: "期中测验 · 七年级数学", qno: 18,
+      max: 10, ai: 6, conf: 0.52, wait: "2.4 小时", low: true, overtime: false, reviewed: false,
+      answer: "设学生人数为 x。每组 5 人多 3 人，每组 6 人少 2 人。5y＋3＝6y－2，解得 y＝5，x＝5×5＋3＝28。答：学生有 28 人。",
+      rubric: [["设未知数并设元", 2, 2], ["列方程并求解", 4, 2], ["检验与作答", 4, 2]]
+    },
+    {
+      id: "g2", student: "学生 B", exam: "单元测 · 一元一次方程", qno: 12,
+      max: 10, ai: 7, conf: 0.58, wait: "1.2 小时", low: true, overtime: false, reviewed: false,
+      answer: "去分母得 2(x－1)＝6－(x＋2)，去括号得 2x－2＝6－x－2，移项合并得 3x＝6，所以 x＝2。",
+      rubric: [["去分母", 3, 2], ["去括号与移项", 4, 3], ["合并与检验", 3, 2]]
+    },
+    {
+      id: "g3", student: "学生 C", exam: "期中测验 · 七年级数学", qno: 9,
+      max: 10, ai: 9, conf: 0.91, wait: "0.6 小时", low: false, overtime: false, reviewed: false,
+      answer: "原式＝2a²－2ab－3a²＋6ab＝－a²＋4ab。当 a＝－1，b＝2 时，原式＝－1－8＝－9。",
+      rubric: [["化简同类项", 4, 4], ["代入求值", 3, 3], ["书写与结论", 3, 2]]
+    },
+    {
+      id: "g4", student: "学生 D", exam: "周测 · 整式的加减", qno: 12,
+      max: 8, ai: 4, conf: 0.64, wait: "3.5 小时", low: false, overtime: true, reviewed: false,
+      answer: "原式＝3x－2x＋4＝x＋4，代入 x＝2 得 6。",
+      rubric: [["去括号", 3, 2], ["合并同类项", 3, 1], ["代入求值", 2, 1]]
+    },
+    {
+      id: "g5", student: "学生 E", exam: "期中测验 · 七年级数学", qno: 18,
+      max: 10, ai: 5, conf: 0.49, wait: "4.1 小时", low: true, overtime: true, reviewed: false,
+      answer: "设每组 x 人。5x＋3＝6x－2，x＝5，所以人数为 28。",
+      rubric: [["设元", 2, 2], ["列方程", 4, 1], ["求解与检验", 4, 2]]
+    },
+    {
+      id: "g6", student: "学生 F", exam: "单元测 · 一元一次方程", qno: 9,
+      max: 10, ai: 8, conf: 0.72, wait: "0.3 小时", low: false, overtime: false, reviewed: false,
+      answer: "2(x－1)＝6－(x＋2)，2x－2＝6－x－2，3x＝6，x＝2。",
+      rubric: [["去分母", 3, 3], ["移项合并", 4, 3], ["检验", 3, 2]]
+    }
+  ];
+
+  var state = { filter: "all", pending: 42, today: 26, timeout: 3 };
+
+  function findRow(id) {
+    for (var i = 0; i < ROWS.length; i++) {
+      if (ROWS[i].id === id) return ROWS[i];
+    }
+    return null;
+  }
+
+  function renderKpis() {
+    $("#kpiPending").innerHTML = state.pending + "<small>份</small>";
+    $("#kpiToday").innerHTML = state.today + "<small>份</small>";
+    $("#kpiTimeout").innerHTML = state.timeout + "<small>份</small>";
+  }
+
+  function renderProgress() {
+    var items = [
+      ["第 18 题", 58, "待复核 18 份"],
+      ["第 12 题", 72, "待复核 12 份"],
+      ["第 9 题", 91, "待复核 9 份"]
+    ];
+    $("#progressBoard").innerHTML = items.map(function (item) {
+      return '<div>' +
+        '<div class="row" style="justify-content:space-between"><strong>' + item[0] + '</strong>' +
+          '<span class="mono muted">' + item[1] + '%</span></div>' +
+        '<span class="bar mt-8"><span style="width:' + item[1] + '%"></span></span>' +
+        '<div class="hint mt-8">' + item[2] + '</div>' +
+      '</div>';
+    }).join("");
+  }
+
+  function confTag(conf) {
+    if (conf < 0.6) return "tag-red";
+    if (conf < 0.75) return "tag-warn";
+    return "tag-green";
+  }
+
+  function renderQueue() {
+    var rows = ROWS.filter(function (r) {
+      if (state.filter === "low") return r.conf < 0.6;
+      if (state.filter === "timeout") return r.overtime;
+      return true;
+    });
+
+    var body = $("#queueBody");
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="6"><div class="empty">当前筛选下没有待复核答卷。</div></td></tr>';
+    } else {
+      body.innerHTML = rows.map(function (r) {
+        var rowStatus = r.reviewed
+          ? '<span class="status st-green">已复核</span>'
+          : '<span class="status st-gray">待复核</span>';
+        var score = '<span class="mono">' + r.ai + ' / ' + r.max + '</span>' +
+          (r.reviewed ? '<span class="cell-sub">复核得分 ' + r.final + ' / ' + r.max + '</span>' : '');
+        var wait = '<span class="mono">' + esc(r.wait) + '</span>' +
+          (r.overtime ? '<span class="cell-sub"><span class="status st-red">超时</span></span>' : '');
+        var action = r.reviewed
+          ? '<span class="hint">已复核</span>'
+          : '<button class="link-btn" type="button" data-review="' + r.id + '">复核</button>';
+        return '<tr class="data-row">' +
+          '<td><span class="cell-strong">' + esc(r.student) + '</span><span class="cell-sub">' + rowStatus + '</span></td>' +
+          '<td><span class="cell-strong">' + esc(r.exam) + '</span><span class="cell-sub">第 ' + r.qno + ' 题</span></td>' +
+          '<td>' + score + '</td>' +
+          '<td><span class="tag ' + confTag(r.conf) + ' mono">' + r.conf.toFixed(2) + '</span></td>' +
+          '<td>' + wait + '</td>' +
+          '<td>' + action + '</td>' +
+        '</tr>';
+      }).join("");
+    }
+
+    $("#queueHint").textContent = "本页 " + rows.length + " / " + ROWS.length + " 份 · 待复核共 " + state.pending + " 份（队列为演示数据）";
+  }
+
+  var REASONS = {
+    g1: "设元与方程列式基本正确，但未说明每组人数必须为整数，检验步骤缺失。",
+    g2: "去分母与移项过程正确，最后合并时符号处理不严谨，扣部分步骤分。",
+    g3: "化简与代入过程完整，结论书写略简，扣书写分。",
+    g4: "去括号时第二项符号错误，导致后续合并结果偏差。",
+    g5: "只设了每组人数，未说明学生人数与组数的关系，检验缺失。",
+    g6: "主要步骤正确，检验步骤缺失，给予部分步骤分。"
+  };
+
+  function updateReviewSum(host, row) {
+    var sum = 0;
+    $$("[data-rubric]", host).forEach(function (input) {
+      sum += Number(input.value) || 0;
+    });
+    $("#rubricSum", host).textContent = sum;
+    $("#finalScore", host).textContent = sum;
+    $("#finalScore", host).style.color = sum !== row.ai ? "var(--warn)" : "var(--ink)";
+    $("#reviewAiHint", host).textContent = sum === row.ai
+      ? "与 AI 给分一致（" + row.ai + " 分），可不填原因"
+      : "与 AI 给分相差 " + (sum - row.ai) + " 分，保存前需填写改分原因";
+  }
+
+  function openReview(row) {
+    var rubricFields = row.rubric.map(function (item, index) {
+      return '<div class="field"><label for="rb' + index + '">' + esc(item[0]) +
+        ' <span class="hint">/ ' + item[1] + ' 分</span></label>' +
+        '<input class="input mono" id="rb' + index + '" data-rubric type="number" min="0" max="' + item[1] +
+        '" step="1" value="' + item[2] + '" /></div>';
+    }).join("");
+
+    EJ.openModal({
+      title: "复核 · " + row.student + " · 第 " + row.qno + " 题",
+      desc: row.exam + " · AI 给分 " + row.ai + " / " + row.max + " · 置信度 " + row.conf.toFixed(2),
+      size: "lg",
+      okText: "保存复核",
+      body:
+        '<div class="q-card" style="margin-bottom:12px">' +
+          '<div class="q-meta">' +
+            '<span class="tag tag-blue">' + esc(row.exam) + '</span>' +
+            '<span class="tag tag-gray">第 ' + row.qno + ' 题</span>' +
+            '<span class="tag tag-gray">满分 ' + row.max + ' 分</span>' +
+          '</div>' +
+          '<div class="hint" style="margin:0 0 4px">学生作答</div>' +
+          '<p class="q-stem">' + esc(row.answer) + '</p>' +
+          '<div class="q-answer"><b>AI 判分理由：</b>' + esc(REASONS[row.id] || "依据评分细则给出步骤分。") + '</div>' +
+        '</div>' +
+        '<div class="grid-3">' + rubricFields + '</div>' +
+        '<div class="row" style="justify-content:space-between;padding:2px 0 12px;border-top:1px dashed var(--line)">' +
+          '<div class="row"><span class="muted">分项合计</span><strong class="mono" id="rubricSum">' + row.ai + '</strong><span class="muted">/ ' + row.max + '</span></div>' +
+          '<div class="row"><span class="muted">最终得分</span><strong class="mono" id="finalScore">' + row.ai + '</strong><span class="muted">/ ' + row.max + '</span></div>' +
+        '</div>' +
+        '<div class="field"><label for="reviewReason">改分原因</label>' +
+          '<textarea class="textarea" id="reviewReason" placeholder="若最终得分与 AI 给分不同，请填写改分原因"></textarea>' +
+          '<span class="hint" id="reviewAiHint">与 AI 给分一致（' + row.ai + ' 分），可不填原因</span>' +
+        '</div>' +
+        '<div class="error-text" id="reviewError"></div>',
+      onOk: function (host) {
+        var inputs = $$("[data-rubric]", host);
+        var sum = 0;
+        var invalid = false;
+        inputs.forEach(function (input) {
+          var max = Number(input.getAttribute("max"));
+          var value = Number(input.value);
+          if (input.value === "" || !isFinite(value) || value < 0 || value > max) invalid = true;
+          sum += isFinite(value) ? value : 0;
+        });
+
+        var errorBox = $("#reviewError", host);
+        if (invalid) {
+          errorBox.textContent = "分项得分需填写，且不能超过对应满分。";
+          return false;
+        }
+        if (sum > row.max) {
+          errorBox.textContent = "分项合计不能超过本题满分 " + row.max + " 分。";
+          return false;
+        }
+
+        var reason = $("#reviewReason", host).value.trim();
+        if (sum !== row.ai && !reason) {
+          errorBox.textContent = "最终得分与 AI 给分不同，请填写改分原因。";
+          return false;
+        }
+        errorBox.textContent = "";
+
+        row.reviewed = true;
+        row.final = sum;
+        state.pending = Math.max(0, state.pending - 1);
+        state.today += 1;
+        renderKpis();
+        renderQueue();
+        EJ.toast("已保存复核 · " + row.student + " 第 " + row.qno + " 题 " + sum + " 分");
+      }
+    });
+
+    var host = $("#ejqModal");
+    $$("[data-rubric]", host).forEach(function (input) {
+      input.addEventListener("input", function () { updateReviewSum(host, row); });
+    });
+  }
+
+  $("#queueChips").addEventListener("click", function (event) {
+    var chip = event.target.closest("[data-queue]");
+    if (!chip) return;
+    state.filter = chip.getAttribute("data-queue");
+    $$("[data-queue]", $("#queueChips")).forEach(function (c) {
+      c.setAttribute("aria-pressed", c === chip ? "true" : "false");
+    });
+    renderQueue();
+  });
+
+  $("#queueBody").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-review]");
+    if (!btn) return;
+    var row = findRow(btn.getAttribute("data-review"));
+    if (!row || row.reviewed) return;
+    openReview(row);
+  });
+
+  renderKpis();
+  renderProgress();
+  renderQueue();
+})();
+</script>
+</body>
+</html>

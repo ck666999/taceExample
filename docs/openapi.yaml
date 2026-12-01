@@ -1,0 +1,2809 @@
+openapi: 3.1.0
+info:
+  title: E 教千问 API
+  version: 1.1.0
+  description: |
+    一期接口契约：题目 / 考试 / 智教小E。
+    统一响应外壳 `{code, message, data, trace_id}`；分页 `{list, page, page_size, total}`。
+    身份与租户只从 JWT 解析，不接受请求参数传入 tenant_id。
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: https://{host}/api/v1
+    variables:
+      host:
+        default: api.example.edu.cn
+tags:
+  - name: 平台
+    description: 健康检查与登录认证
+  - name: 题目
+    description: 题库管理、AI 出题与审题
+  - name: 考试
+    description: 试卷、考试、阅卷与成绩
+  - name: 小E
+    description: 智教小E 对话、会话与消息反馈
+  - name: 文件
+    description: 文件上传与引用
+  - name: 任务
+    description: 异步任务查询与重试
+  - name: 管理
+    description: 管理端指标与运营数据
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags: [平台]
+      summary: 健康检查
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HealthEnvelope'}
+        '429':
+          description: 请求过于频繁（网关限流）
+
+  /auth/login:
+    post:
+      operationId: postAuthLogin
+      tags: [平台]
+      summary: 登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LoginRequest'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokenEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  /auth/me:
+    get:
+      operationId: getAuthMe
+      tags: [平台]
+      summary: 当前用户
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserBriefEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  /auth/refresh:
+    post:
+      operationId: postAuthRefresh
+      tags: [平台]
+      summary: 刷新令牌
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokenEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  /questions:
+    get:
+      operationId: getQuestions
+      tags: [题目]
+      summary: 分页查询题目
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - {name: subject, in: query, schema: {type: string}}
+        - {name: grade, in: query, schema: {type: string}}
+        - {name: type, in: query, schema: {$ref: '#/components/schemas/QuestionType'}}
+        - {name: keyword, in: query, schema: {type: string}}
+        - {name: quality_status, in: query, schema: {$ref: '#/components/schemas/QualityStatus'}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionPageEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      operationId: postQuestions
+      tags: [题目]
+      summary: 新建题目
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QuestionCreate'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+
+  /questions/random:
+    get:
+      operationId: getQuestionsRandom
+      tags: [题目]
+      summary: 随机抽题（同会话去重）
+      parameters:
+        - {name: subject, in: query, required: true, schema: {type: string}}
+        - {name: grade, in: query, required: true, schema: {type: string}}
+        - {name: type, in: query, required: true, schema: {$ref: '#/components/schemas/QuestionType'}}
+        - {name: kp_ids, in: query, schema: {type: array, items: {type: integer}}}
+        - {name: exclude_ids, in: query, schema: {type: array, items: {type: integer}}}
+        - {name: session_id, in: query, schema: {type: string}}
+        - {name: min_difficulty, in: query, schema: {type: number, minimum: 0, maximum: 1}}
+        - {name: max_difficulty, in: query, schema: {type: number, minimum: 0, maximum: 1}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /questions/{questionId}:
+    parameters: [{$ref: '#/components/parameters/QuestionId'}]
+    get:
+      operationId: getQuestionsQuestionId
+      tags: [题目]
+      summary: 题目详情
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: putQuestionsQuestionId
+      tags: [题目]
+      summary: 编辑题目
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QuestionCreate'}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionEnvelope'}
+    delete:
+      operationId: deleteQuestionsQuestionId
+      tags: [题目]
+      summary: 逻辑删除
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmptyEnvelope'}
+
+  /questions/{questionId}/check-answer:
+    post:
+      operationId: postQuestionsQuestionIdCheck-answer
+      tags: [题目]
+      summary: 答案核对（客观题）
+      parameters: [{$ref: '#/components/parameters/QuestionId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CheckAnswerRequest'}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CheckAnswerEnvelope'}
+
+  /questions/generate:
+    post:
+      operationId: postQuestionsGenerate
+      tags: [题目]
+      summary: AI 出题（异步）
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QuestionGenerateRequest'}
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskRefEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+
+  /questions/{questionId}/review:
+    post:
+      operationId: postQuestionsQuestionIdReview
+      tags: [题目]
+      summary: AI 审题（异步）
+      parameters: [{$ref: '#/components/parameters/QuestionId'}]
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskRefEnvelope'}
+
+  /questions/{questionId}/analysis:
+    post:
+      operationId: postQuestionsQuestionIdAnalysis
+      tags: [题目]
+      summary: 生成解析（异步）
+      parameters: [{$ref: '#/components/parameters/QuestionId'}]
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskRefEnvelope'}
+
+  /questions/{questionId}/answer-analysis:
+    post:
+      operationId: postQuestionsQuestionIdAnswer-analysis
+      tags: [题目]
+      summary: AI 阅题（作答分析）
+      parameters: [{$ref: '#/components/parameters/QuestionId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CheckAnswerRequest'}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AnswerAnalysisEnvelope'}
+
+  /questions/{questionId}/review-decision:
+    post:
+      operationId: postQuestionsQuestionIdReview-decision
+      tags: [题目]
+      summary: 教师审核题目（通过/驳回）
+      parameters: [{$ref: '#/components/parameters/QuestionId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewDecisionRequest'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /questions/{questionId}/publish:
+    post:
+      operationId: postQuestionsQuestionIdPublish
+      tags: [题目]
+      summary: 发布题目
+      parameters: [{$ref: '#/components/parameters/QuestionId'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /questions/{questionId}/archive:
+    post:
+      operationId: postQuestionsQuestionIdArchive
+      tags: [题目]
+      summary: 作废题目
+      parameters: [{$ref: '#/components/parameters/QuestionId'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /questions/import:
+    post:
+      operationId: postQuestionsImport
+      tags: [题目]
+      summary: 批量导入（Excel / 文件 / 文本）
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                mode: {type: string, enum: [EXCEL, FILE, TEXT]}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskRefEnvelope'}
+
+  /questions/export:
+    get:
+      operationId: getQuestionsExport
+      tags: [题目]
+      summary: 导出题目（Excel / Word）
+      parameters:
+        - {name: format, in: query, required: true, schema: {type: string, enum: [xlsx, docx]}}
+        - {name: ids, in: query, schema: {type: array, items: {type: integer}}}
+        - {name: subject, in: query, schema: {type: string}}
+        - {name: grade, in: query, schema: {type: string}}
+        - {name: type, in: query, schema: {$ref: '#/components/schemas/QuestionType'}}
+        - {name: keyword, in: query, schema: {type: string}}
+        - {name: quality_status, in: query, schema: {$ref: '#/components/schemas/QualityStatus'}}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: Excel 或 Word 文件流
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: {type: string, format: binary}
+
+  /questions/stats:
+    get:
+      operationId: getQuestionsStats
+      tags: [题目]
+      summary: 题目统计（扩展接口）
+      parameters:
+        - {name: subject, in: query, schema: {type: string}}
+        - {name: grade, in: query, schema: {type: string}}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionStatsEnvelope'}
+
+  /knowledge-points:
+    get:
+      operationId: getKnowledgePoints
+      tags: [题目]
+      summary: 知识点列表（扩展接口）
+      parameters:
+        - {name: subject, in: query, schema: {type: string}}
+        - {name: parent_id, in: query, schema: {type: integer}}
+        - {name: keyword, in: query, schema: {type: string}}
+        - {name: root_only, in: query, schema: {type: boolean}}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgePointListEnvelope'}
+    post:
+      operationId: postKnowledgePoints
+      tags: [题目]
+      summary: 新建知识点（扩展接口）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KnowledgePointCreate'}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgePointEnvelope'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /knowledge-points/{kpId}:
+    parameters:
+      - {name: kpId, in: path, required: true, schema: {type: integer}}
+    get:
+      operationId: getKnowledgePointsKpId
+      tags: [题目]
+      summary: 知识点详情（扩展接口）
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgePointEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: putKnowledgePointsKpId
+      tags: [题目]
+      summary: 编辑知识点（扩展接口）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KnowledgePointUpdate'}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgePointEnvelope'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    delete:
+      operationId: deleteKnowledgePointsKpId
+      tags: [题目]
+      summary: 删除知识点（扩展接口）
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Envelope'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /papers:
+    get:
+      operationId: getPapers
+      tags: [考试]
+      summary: 分页查询试卷
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/PaperStatus'}}
+        - {name: keyword, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaperPageEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      operationId: postPapers
+      tags: [考试]
+      summary: 创建试卷
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PaperCreate'}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaperEnvelope'}
+
+  /papers/{paperId}:
+    parameters: [{$ref: '#/components/parameters/PaperId'}]
+    get:
+      operationId: getPapersPaperId
+      tags: [考试]
+      summary: 试卷详情（含快照）
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaperEnvelope'}
+    put:
+      operationId: putPapersPaperId
+      tags: [考试]
+      summary: 更新试卷基本信息
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PaperCreate'}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaperEnvelope'}
+    delete:
+      operationId: deletePapersPaperId
+      tags: [考试]
+      summary: 删除草稿试卷
+      responses:
+        '200':
+          description: OK
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /papers/{paperId}/questions:
+    put:
+      operationId: putPapersPaperIdQuestions
+      tags: [考试]
+      summary: 设置题目、分值与顺序
+      parameters: [{$ref: '#/components/parameters/PaperId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PaperQuestionsRequest'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaperEnvelope'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /papers/{paperId}/validate:
+    post:
+      operationId: postPapersPaperIdValidate
+      tags: [考试]
+      summary: 试卷结构校验（一期只提示不阻断）
+      parameters: [{$ref: '#/components/parameters/PaperId'}]
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaperValidationEnvelope'}
+
+  /papers/{paperId}/publish:
+    post:
+      operationId: postPapersPaperIdPublish
+      tags: [考试]
+      summary: 发布试卷
+      parameters: [{$ref: '#/components/parameters/PaperId'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaperEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /papers/{paperId}/assemble:
+    post:
+      operationId: postPapersPaperIdAssemble
+      tags: [考试]
+      summary: 规则组卷（按题型/难度/知识点配比自动选题，可预览）
+      parameters: [{$ref: '#/components/parameters/PaperId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PaperAssembleRequest'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaperAssembleResultEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /papers/{paperId}/duplicate:
+    post:
+      operationId: postPapersPaperIdDuplicate
+      tags: [考试]
+      summary: 复制试卷（生成草稿副本）
+      parameters: [{$ref: '#/components/parameters/PaperId'}]
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaperEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /papers/{paperId}/archive:
+    post:
+      operationId: postPapersPaperIdArchive
+      tags: [考试]
+      summary: 作废试卷（被进行中考试引用时拒绝）
+      parameters: [{$ref: '#/components/parameters/PaperId'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaperEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /papers/{paperId}/export:
+    get:
+      operationId: getPapersPaperIdExport
+      tags: [考试]
+      summary: 导出试卷 Word（不含答案与解析）
+      parameters:
+        - {$ref: '#/components/parameters/PaperId'}
+        - {name: format, in: query, required: true, schema: {type: string, enum: [docx]}}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: Word 文件流
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /exams:
+    get:
+      operationId: getExams
+      tags: [考试]
+      summary: 分页查询考试
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/ExamStatus'}}
+        - {name: keyword, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExamPageEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      operationId: postExams
+      tags: [考试]
+      summary: 创建考试
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExamCreate'}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExamEnvelope'}
+
+  /exams/my:
+    get:
+      operationId: getExamsMy
+      tags: [考试]
+      summary: 我的考试（学生视角）
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK（仅 GRADED 且已出分的考试返回 total_score）
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyExamPageEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  /exams/{examId}:
+    get:
+      operationId: getExamsExamId
+      tags: [考试]
+      summary: 考试详情
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExamEnvelope'}
+    put:
+      operationId: putExamsExamId
+      tags: [考试]
+      summary: 修改待开始考试
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExamUpdate'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExamEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    delete:
+      operationId: deleteExamsExamId
+      tags: [考试]
+      summary: 删除待开始考试
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      responses:
+        '200':
+          description: OK
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /exams/{examId}/start:
+    post:
+      operationId: postExamsExamIdStart
+      tags: [考试]
+      summary: 开始考试
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExamEnvelope'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /exams/{examId}/finish:
+    post:
+      operationId: postExamsExamIdFinish
+      tags: [考试]
+      summary: 结束考试
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExamEnvelope'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /exams/{examId}/paper:
+    get:
+      operationId: getExamsExamIdPaper
+      tags: [考试]
+      summary: 学生取卷（不含答案）
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExamPaperEnvelope'}
+
+  /exams/{examId}/submit:
+    post:
+      operationId: postExamsExamIdSubmit
+      tags: [考试]
+      summary: 提交答卷（幂等）
+      parameters:
+        - {$ref: '#/components/parameters/ExamId'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SubmitRequest'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubmitResultEnvelope'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /exams/{examId}/grade:
+    post:
+      operationId: postExamsExamIdGrade
+      tags: [考试]
+      summary: 触发阅卷
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GradingTaskEnvelope'}
+
+  /exams/{examId}/grade/tasks:
+    get:
+      operationId: getExamsExamIdGradeTasks
+      tags: [考试]
+      summary: 阅卷进度
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GradingTaskEnvelope'}
+
+  /exams/{examId}/review-queue:
+    get:
+      operationId: getExamsExamIdReview-queue
+      tags: [考试]
+      summary: 低置信复核队列
+      parameters:
+        - {$ref: '#/components/parameters/ExamId'}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - {name: question_id, in: query, schema: {type: integer, minimum: 1}}
+        - {name: student_id, in: query, schema: {type: integer, minimum: 1}}
+        - {name: max_confidence, in: query, schema: {type: number, minimum: 0, maximum: 1}}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReviewQueueEnvelope'}
+
+  /exams/{examId}/answers/{answerId}/score:
+    put:
+      operationId: putExamsExamIdAnswersAnswerIdScore
+      tags: [考试]
+      summary: 教师改分
+      parameters:
+        - {$ref: '#/components/parameters/ExamId'}
+        - {name: answerId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScoreUpdateRequest'}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReviewItemEnvelope'}
+
+  /exams/{examId}/report:
+    get:
+      operationId: getExamsExamIdReport
+      tags: [考试]
+      summary: 评考报告
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportEnvelope'}
+
+  /exams/{examId}/publish-scores:
+    post:
+      operationId: postExamsExamIdPublishScores
+      tags: [考试]
+      summary: 发布成绩
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScoreReleaseEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /exams/{examId}/withdraw-scores:
+    post:
+      operationId: postExamsExamIdWithdrawScores
+      tags: [考试]
+      summary: 撤回成绩
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScoreReleaseEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /exams/{examId}/my-score:
+    get:
+      operationId: getExamsExamIdMyScore
+      tags: [考试]
+      summary: 我的成绩单（学生视角）
+      parameters: [{$ref: '#/components/parameters/ExamId'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyScoreEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /exams/{examId}/participants:
+    parameters: [{$ref: '#/components/parameters/ExamId'}]
+    get:
+      operationId: getExamsExamIdParticipants
+      tags: [考试]
+      summary: 应考名单
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ParticipantListEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: putExamsExamIdParticipants
+      tags: [考试]
+      summary: 设置应考名单（整体替换）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ParticipantUpdate'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ParticipantListEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /exams/{examId}/scores:
+    get:
+      operationId: getExamsExamIdScores
+      tags: [考试]
+      summary: 成绩列表
+      parameters:
+        - $ref: '#/components/parameters/ExamId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - {name: status, in: query, schema: {type: string, enum: [PENDING, GRADING, REVIEWING, DONE]}}
+        - {name: keyword, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScorePageEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /exams/{examId}/export:
+    get:
+      operationId: getExamsExamIdExport
+      tags: [考试]
+      summary: 导出成绩
+      parameters:
+        - $ref: '#/components/parameters/ExamId'
+        - {name: format, in: query, required: true, schema: {type: string, enum: [xlsx]}}
+      responses:
+        '200':
+          description: Excel 文件流
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /xoe/chat:
+    post:
+      operationId: postXoeChat
+      tags: [小E]
+      summary: 非流式对话
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChatRequest'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatEnvelope'}
+        '422': {$ref: '#/components/responses/Blocked'}
+
+  /xoe/chat/stream:
+    post:
+      operationId: postXoeChatStream
+      tags: [小E]
+      summary: 流式对话（SSE）
+      description: |
+        事件类型：`meta` / `intent` / `thinking` / `token` / `done` / `blocked`。
+        收到 `blocked` 必须立即停止渲染，并遮蔽已输出内容。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChatRequest'}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: SSE 事件流
+          content:
+            text/event-stream:
+              schema: {type: string}
+              x-sse-events: [meta, intent, thinking, token, done, blocked]
+
+  /xoe/conversations:
+    get:
+      operationId: getXoeConversations
+      tags: [小E]
+      summary: 会话列表
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationPageEnvelope'}
+
+  /xoe/conversations/{conversationId}/messages:
+    get:
+      operationId: getXoeConversationsConversationIdMessages
+      tags: [小E]
+      summary: 消息历史
+      parameters:
+        - {name: conversationId, in: path, required: true, schema: {type: integer}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessagePageEnvelope'}
+
+  /xoe/suggest:
+    get:
+      operationId: getXoeSuggest
+      tags: [小E]
+      summary: 输入联想
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string}}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SuggestEnvelope'}
+
+  /xoe/follow-ups:
+    get:
+      operationId: getXoeFollow-ups
+      tags: [小E]
+      summary: 追问推荐
+      parameters:
+        - {name: message_id, in: query, required: true, schema: {type: integer}}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SuggestEnvelope'}
+
+  /xoe/daily-report:
+    get:
+      operationId: getXoeDaily-report
+      tags: [小E]
+      summary: 小E 日报
+      parameters:
+        - {name: date, in: query, schema: {type: string, format: date}}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyReportEnvelope'}
+
+  /xoe/messages/{messageId}/feedback:
+    post:
+      operationId: postXoeMessagesMessageIdFeedback
+      tags: [小E]
+      summary: 消息反馈
+      parameters:
+        - {name: messageId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MessageFeedbackRequest'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessageFeedbackEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /xoe/feedbacks:
+    get:
+      operationId: getXoeFeedbacks
+      tags: [小E]
+      summary: 反馈处理队列（教师端）
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - {name: status, in: query, schema: {type: string, enum: [PENDING, PROCESSED]}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FeedbackPageEnvelope'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /xoe/feedbacks/{feedbackId}/process:
+    post:
+      operationId: postXoeFeedbacksFeedbackIdProcess
+      tags: [小E]
+      summary: 标记反馈已处理
+      parameters:
+        - {name: feedbackId, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessageFeedbackEnvelope'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /files:
+    post:
+      operationId: postFiles
+      tags: [文件]
+      summary: 上传文件
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                biz_type: {type: string, enum: [LESSON_PLAN, IMPORT, OTHER]}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileEnvelope'}
+    get:
+      operationId: getFiles
+      tags: [文件]
+      summary: 文件列表
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - {name: biz_type, in: query, schema: {type: string, enum: [LESSON_PLAN, IMPORT, OTHER]}}
+        - {name: keyword, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FilePageEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  /files/{fileId}:
+    get:
+      operationId: getFilesFileId
+      tags: [文件]
+      summary: 文件详情
+      parameters:
+        - {name: fileId, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileItemEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      operationId: deleteFilesFileId
+      tags: [文件]
+      summary: 删除文件
+      parameters:
+        - {name: fileId, in: path, required: true, schema: {type: integer}}
+      responses:
+        '204': {description: No Content}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /tasks:
+    get:
+      operationId: getTasks
+      tags: [任务]
+      summary: 分页查询异步任务
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/TaskStatus'}}
+        - {name: biz_type, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskPageEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  /tasks/{taskId}:
+    get:
+      operationId: getTasksTaskId
+      tags: [任务]
+      summary: 查询异步任务
+      parameters:
+        - {name: taskId, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /tasks/{taskId}/retry:
+    post:
+      operationId: postTasksTaskIdRetry
+      tags: [任务]
+      summary: 重试失败任务
+      parameters:
+        - {name: taskId, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskRefEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /admin/metrics/overview:
+    get:
+      operationId: getAdminMetricsOverview
+      tags: [管理]
+      summary: 指标总览
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetricsEnvelope'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /admin/users:
+    get:
+      operationId: getAdminUsers
+      tags: [管理]
+      summary: 用户列表
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - {name: role, in: query, schema: {type: string, enum: [ADMIN, TEACHER, STUDENT]}}
+        - {name: status, in: query, schema: {type: integer, enum: [0, 1]}}
+        - {name: keyword, in: query, schema: {type: string}}
+        - {name: class_code, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminUserPageEnvelope'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: postAdminUsers
+      tags: [管理]
+      summary: 创建用户
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminUserCreate'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminUserEnvelope'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /admin/users/options:
+    get:
+      operationId: getAdminUsersOptions
+      tags: [管理]
+      summary: 用户管理选项
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserOptionsEnvelope'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /admin/users/{userId}:
+    put:
+      operationId: putAdminUsersUserId
+      tags: [管理]
+      summary: 更新用户
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminUserUpdate'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminUserEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /admin/users/{userId}/reset-password:
+    post:
+      operationId: postAdminUsersUserIdResetPassword
+      tags: [管理]
+      summary: 重置密码
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResetPasswordRequest'}
+      responses:
+        '204': {description: No Content}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /notices:
+    get:
+      operationId: getNotices
+      tags: [通知]
+      summary: 通知列表
+      description: 教师/管理员可见全部；学生仅可见已发布且命中范围的通知。
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - {name: status, in: query, schema: {type: string, enum: [PUBLISHED, WITHDRAWN]}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoticePageEnvelope'}
+    post:
+      operationId: postNotices
+      tags: [通知]
+      summary: 发布通知
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoticeCreate'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoticeEnvelope'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /notices/unread-count:
+    get:
+      operationId: getNoticesUnreadCount
+      tags: [通知]
+      summary: 未读通知数
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnreadCountEnvelope'}
+
+  /notices/{noticeId}:
+    get:
+      operationId: getNoticesNoticeId
+      tags: [通知]
+      summary: 通知详情
+      parameters:
+        - {name: noticeId, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoticeEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: putNoticesNoticeId
+      tags: [通知]
+      summary: 编辑通知
+      parameters:
+        - {name: noticeId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoticeUpdate'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoticeEnvelope'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /notices/{noticeId}/read:
+    post:
+      operationId: postNoticesNoticeIdRead
+      tags: [通知]
+      summary: 标记已读
+      parameters:
+        - {name: noticeId, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnreadCountEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /notices/{noticeId}/withdraw:
+    post:
+      operationId: postNoticesNoticeIdWithdraw
+      tags: [通知]
+      summary: 撤回通知
+      parameters:
+        - {name: noticeId, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoticeEnvelope'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 1, default: 1}
+    PageSize:
+      name: page_size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    QuestionId:
+      name: questionId
+      in: path
+      required: true
+      schema: {type: integer}
+    PaperId:
+      name: paperId
+      in: path
+      required: true
+      schema: {type: integer}
+    ExamId:
+      name: examId
+      in: path
+      required: true
+      schema: {type: integer}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: {type: string, maxLength: 128}
+      description: 写接口幂等键；同一键重复提交返回首次结果
+
+  responses:
+    BadRequest:
+      description: 参数或状态不合法
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Unauthorized:
+      description: 未登录或凭证失效
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Forbidden:
+      description: 无权限或跨租户
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Conflict:
+      description: 状态冲突或重复提交
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Blocked:
+      description: 内容安全拦截
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+
+  schemas:
+    Envelope:
+      type: object
+      required: [code, message, trace_id]
+      properties:
+        code: {type: integer, example: 0}
+        message: {type: string, example: ok}
+        trace_id: {type: string}
+        data: {}
+    ErrorEnvelope:
+      type: object
+      required: [code, message, trace_id]
+      properties:
+        code: {type: integer, example: 40001}
+        message: {type: string}
+        trace_id: {type: string}
+        data:
+          type: [object, 'null']
+          additionalProperties: true
+
+    QuestionType:
+      type: string
+      enum: [SINGLE, MULTI, JUDGE, FILL, SHORT, CALC]
+    QuestionSource:
+      type: string
+      enum: [AI, MANUAL, IMPORT]
+    QualityStatus:
+      type: string
+      enum: [PENDING, PASS, LOW, REVIEWING]
+    TaskStatus:
+      type: string
+      enum: [PENDING, RUNNING, SUCCESS, FAILED, CANCELED]
+    PaperStatus:
+      type: string
+      enum: [DRAFT, PUBLISHED, ARCHIVED]
+    ExamStatus:
+      type: string
+      enum: [CREATED, ONGOING, FINISHED, GRADED]
+    ChatMode:
+      type: string
+      enum: [GUIDED, DIRECT]
+
+    Option:
+      type: object
+      required: [key, content]
+      properties:
+        key: {type: string}
+        content: {type: string}
+    OptionIn:
+      allOf:
+        - $ref: '#/components/schemas/Option'
+        - type: object
+          properties:
+            is_correct: {type: boolean, default: false}
+
+    Question:
+      type: object
+      required: [id, stem, answer, grade, subject, type, difficulty, source, quality_status]
+      properties:
+        id: {type: integer}
+        stem: {type: string}
+        answer: {type: string}
+        analysis: {type: [string, 'null']}
+        grade: {type: string}
+        subject: {type: string}
+        type: {$ref: '#/components/schemas/QuestionType'}
+        difficulty: {type: number, minimum: 0, maximum: 1}
+        source: {$ref: '#/components/schemas/QuestionSource'}
+        quality_status: {$ref: '#/components/schemas/QualityStatus'}
+        publish_status: {$ref: '#/components/schemas/PublishStatus'}
+        options:
+          type: array
+          items: {$ref: '#/components/schemas/Option'}
+        kp_ids:
+          type: array
+          items: {type: integer}
+        created_at: {type: string, format: date-time}
+
+    QuestionCreate:
+      type: object
+      required: [stem, answer, grade, subject, type]
+      properties:
+        stem: {type: string}
+        answer: {type: string}
+        analysis: {type: [string, 'null']}
+        grade: {type: string, example: C2}
+        subject: {type: string, example: MATH}
+        type: {$ref: '#/components/schemas/QuestionType'}
+        difficulty: {type: number, minimum: 0, maximum: 1, default: 0.5}
+        options:
+          type: array
+          items: {$ref: '#/components/schemas/OptionIn'}
+        kp_ids:
+          type: array
+          items: {type: integer}
+          description: 一期强制要求，缺失拒绝入库
+
+    QuestionGenerateRequest:
+      type: object
+      required: [grade, subject, type]
+      properties:
+        mode: {type: string, enum: [PARAM, FILE], default: PARAM}
+        file_id: {type: [integer, 'null']}
+        grade: {type: string}
+        subject: {type: string}
+        type: {$ref: '#/components/schemas/QuestionType'}
+        difficulty: {type: number, minimum: 0, maximum: 1, default: 0.5}
+        kp_ids:
+          type: array
+          items: {type: integer}
+        count: {type: integer, minimum: 1, maximum: 20, default: 1}
+        async: {type: boolean, default: true}
+
+    KnowledgePoint:
+      type: object
+      required: [id, code, name, subject, level, is_atomic]
+      properties:
+        id: {type: integer}
+        code: {type: string}
+        name: {type: string}
+        subject: {type: string}
+        parent_id: {type: [integer, 'null']}
+        level: {type: integer}
+        is_atomic: {type: boolean}
+
+    KnowledgePointCreate:
+      type: object
+      required: [code, name, subject]
+      properties:
+        code: {type: string}
+        name: {type: string}
+        subject: {type: string}
+        parent_id: {type: [integer, 'null']}
+        level: {type: [integer, 'null'], minimum: 1, maximum: 10}
+        is_atomic: {type: boolean, default: false}
+
+    KnowledgePointUpdate:
+      type: object
+      properties:
+        code: {type: string}
+        name: {type: string}
+        subject: {type: string}
+        parent_id: {type: [integer, 'null']}
+        level: {type: [integer, 'null'], minimum: 1, maximum: 10}
+        is_atomic: {type: boolean}
+
+    QuestionStats:
+      type: object
+      properties:
+        total: {type: integer}
+        by_publish_status:
+          type: object
+          additionalProperties: {type: integer}
+        by_quality_status:
+          type: object
+          additionalProperties: {type: integer}
+        by_type:
+          type: object
+          additionalProperties: {type: integer}
+        by_difficulty:
+          type: object
+          additionalProperties: {type: integer}
+
+    CheckAnswerRequest:
+      type: object
+      required: [answer]
+      properties:
+        answer: {type: string}
+        duration_ms: {type: [integer, 'null'], minimum: 0}
+        change_cnt: {type: integer, minimum: 0, default: 0}
+
+    CheckAnswerResult:
+      type: object
+      required: [question_id, expected]
+      properties:
+        question_id: {type: integer}
+        correct: {type: [boolean, 'null'], description: null 表示主观题，需走阅卷}
+        expected: {type: string}
+        explain: {type: [string, 'null']}
+
+    AnswerAnalysis:
+      type: object
+      properties:
+        question_id: {type: integer}
+        correct: {type: [boolean, 'null']}
+        knowledge_points:
+          type: array
+          items: {type: string}
+        error_type: {type: [string, 'null']}
+        better_solution: {type: [string, 'null']}
+        next_steps:
+          type: array
+          items: {type: string}
+
+    PaperQuestion:
+      type: object
+      required: [question_id, score, sort_no]
+      properties:
+        question_id: {type: integer}
+        score: {type: number}
+        sort_no: {type: integer}
+
+    PaperCreate:
+      type: object
+      required: [name, grade, subject]
+      properties:
+        name: {type: string}
+        description: {type: [string, 'null']}
+        grade: {type: string}
+        subject: {type: string}
+
+    PaperQuestionsRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PaperQuestion'}
+
+    Paper:
+      type: object
+      required: [id, name, total_score, status]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        description: {type: [string, 'null']}
+        grade: {type: string}
+        subject: {type: string}
+        total_score: {type: number}
+        status: {$ref: '#/components/schemas/PaperStatus'}
+        questions:
+          type: array
+          items: {$ref: '#/components/schemas/PaperQuestion'}
+
+    ValidationIssue:
+      type: object
+      properties:
+        code: {type: string, example: DUPLICATE}
+        level: {type: string, enum: [INFO, WARN, ERROR]}
+        message: {type: string}
+        question_ids:
+          type: array
+          items: {type: integer}
+
+    PaperValidation:
+      type: object
+      properties:
+        passed: {type: boolean}
+        issues:
+          type: array
+          items: {$ref: '#/components/schemas/ValidationIssue'}
+
+    AssembleRule:
+      type: object
+      required: [count, score]
+      properties:
+        count: {type: integer, minimum: 1, maximum: 100}
+        type: {$ref: '#/components/schemas/QuestionType'}
+        kp_ids:
+          type: array
+          items: {type: integer}
+        min_difficulty: {type: [number, 'null'], minimum: 0, maximum: 1}
+        max_difficulty: {type: [number, 'null'], minimum: 0, maximum: 1}
+        score: {type: number, exclusiveMinimum: 0}
+
+    PaperAssembleRequest:
+      type: object
+      required: [rules]
+      properties:
+        rules:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/AssembleRule'}
+        mode: {type: string, enum: [APPEND, REPLACE], default: REPLACE}
+        preview: {type: boolean, default: false}
+
+    AssembleItem:
+      type: object
+      properties:
+        question_id: {type: integer}
+        stem: {type: string}
+        type: {$ref: '#/components/schemas/QuestionType'}
+        difficulty: {type: number}
+        score: {type: number}
+        sort_no: {type: integer}
+        kp_ids:
+          type: array
+          items: {type: integer}
+
+    PaperAssembleResult:
+      type: object
+      properties:
+        preview: {type: boolean}
+        paper_id: {type: integer}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/AssembleItem'}
+        total_score: {type: number}
+        question_count: {type: integer}
+
+    ExamCreate:
+      type: object
+      required: [paper_id, name]
+      properties:
+        paper_id: {type: integer}
+        name: {type: string}
+        start_at: {type: [string, 'null'], format: date-time}
+        end_at: {type: [string, 'null'], format: date-time}
+
+    ExamUpdate:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        start_at: {type: [string, 'null'], format: date-time}
+        end_at: {type: [string, 'null'], format: date-time}
+
+    Exam:
+      type: object
+      required: [id, paper_id, name, status]
+      properties:
+        id: {type: integer}
+        paper_id: {type: integer}
+        name: {type: string}
+        status: {$ref: '#/components/schemas/ExamStatus'}
+        start_at: {type: [string, 'null'], format: date-time}
+        end_at: {type: [string, 'null'], format: date-time}
+
+    MyExam:
+      type: object
+      required: [exam_id, name, status, submitted]
+      properties:
+        exam_id: {type: integer}
+        name: {type: string}
+        status: {$ref: '#/components/schemas/ExamStatus'}
+        start_at: {type: [string, 'null'], format: date-time}
+        end_at: {type: [string, 'null'], format: date-time}
+        submitted: {type: boolean}
+        submitted_at: {type: [string, 'null'], format: date-time}
+        total_score:
+          type: [number, 'null']
+          description: 仅考试 GRADED 且成绩已汇总时返回，其余情况为 null
+
+    ExamQuestion:
+      type: object
+      required: [question_id, stem, type, score, sort_no]
+      properties:
+        question_id: {type: integer}
+        stem: {type: string}
+        type: {$ref: '#/components/schemas/QuestionType'}
+        score: {type: number}
+        sort_no: {type: integer}
+        options:
+          type: array
+          items: {$ref: '#/components/schemas/Option'}
+      description: 学生取卷不得包含 answer / analysis
+
+    ExamPaper:
+      type: object
+      properties:
+        exam_id: {type: integer}
+        name: {type: string}
+        total_score: {type: number}
+        duration_minutes: {type: integer}
+        questions:
+          type: array
+          items: {$ref: '#/components/schemas/ExamQuestion'}
+
+    AnswerItem:
+      type: object
+      required: [question_id, answer]
+      properties:
+        question_id: {type: integer}
+        answer: {type: string}
+        duration_ms: {type: [integer, 'null']}
+        change_cnt: {type: integer, default: 0}
+
+    SubmitRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          items: {$ref: '#/components/schemas/AnswerItem'}
+
+    SubmitResult:
+      type: object
+      properties:
+        submitted: {type: boolean}
+        count: {type: integer}
+        submitted_at: {type: string, format: date-time}
+
+    GradingTask:
+      type: object
+      properties:
+        task_id: {type: integer}
+        exam_id: {type: integer}
+        status: {$ref: '#/components/schemas/TaskStatus'}
+        total: {type: integer}
+        done: {type: integer}
+        failed: {type: integer}
+
+    RubricItem:
+      type: object
+      properties:
+        item: {type: string}
+        score: {type: number}
+        max: {type: number}
+        reason: {type: string}
+
+    ReviewItem:
+      type: object
+      properties:
+        answer_id: {type: integer}
+        question_id: {type: integer}
+        student_id: {type: integer}
+        stem: {type: string}
+        type: {type: string}
+        answer: {type: string}
+        score: {type: number}
+        max_score: {type: number}
+        confidence: {type: number, minimum: 0, maximum: 1}
+        needs_human: {type: boolean}
+        rubric:
+          type: array
+          items: {$ref: '#/components/schemas/RubricItem'}
+
+    ReviewQueue:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ReviewItem'}
+        total: {type: integer}
+
+    ScoreUpdateRequest:
+      type: object
+      required: [score, reason]
+      properties:
+        score: {type: number, minimum: 0}
+        reason: {type: string, minLength: 1, description: 改分必须填写理由，写入审计}
+
+    Report:
+      type: object
+      properties:
+        exam_id: {type: integer}
+        stats:
+          type: object
+          properties:
+            avg: {type: number}
+            max: {type: number}
+            min: {type: number}
+            pass_rate: {type: number}
+        questions:
+          type: array
+          items:
+            type: object
+            properties:
+              question_id: {type: integer}
+              correct_rate: {type: number}
+              avg_score: {type: number}
+        suggestions:
+          type: array
+          items: {type: string}
+        score_distribution:
+          type: array
+          items: {$ref: '#/components/schemas/ScoreBucket'}
+        knowledge_points:
+          type: array
+          items: {$ref: '#/components/schemas/KnowledgePointStat'}
+
+    ScoreBucket:
+      type: object
+      properties:
+        label: {type: string}
+        min_score: {type: number}
+        max_score: {type: number}
+        count: {type: integer}
+        ratio: {type: number}
+
+    KnowledgePointStat:
+      type: object
+      properties:
+        kp_id: {type: integer}
+        name: {type: string}
+        correct_rate: {type: number}
+        avg_score: {type: number}
+        full_score: {type: number}
+
+    ScoreRelease:
+      type: object
+      properties:
+        exam_id: {type: integer}
+        status: {type: string, enum: [CREATED, ONGOING, FINISHED, GRADED]}
+        published: {type: boolean}
+
+    MyScoreQuestion:
+      type: object
+      properties:
+        question_id: {type: integer}
+        sort_no: {type: integer}
+        stem: {type: string}
+        type: {type: string}
+        max_score: {type: number}
+        score: {type: number}
+        answer: {type: string}
+        correct_answer: {type: string}
+        analysis: {type: string}
+
+    MyScore:
+      type: object
+      properties:
+        exam_id: {type: integer}
+        name: {type: string}
+        total_score: {type: number}
+        full_score: {type: number}
+        questions:
+          type: array
+          items: {$ref: '#/components/schemas/MyScoreQuestion'}
+
+    Citation:
+      type: object
+      properties:
+        type: {type: string, enum: [TEXTBOOK, QUESTION, KNOWLEDGE]}
+        title: {type: string}
+        location: {type: string}
+        snippet: {type: string}
+
+    Usage:
+      type: object
+      properties:
+        tokens_in: {type: integer}
+        tokens_out: {type: integer}
+        latency_ms: {type: integer}
+
+    ChatRequest:
+      type: object
+      required: [message]
+      properties:
+        conversation_id: {type: [integer, 'null']}
+        message: {type: string}
+        mode: {$ref: '#/components/schemas/ChatMode'}
+        grade: {type: [string, 'null']}
+        subject: {type: [string, 'null']}
+
+    ChatResponse:
+      type: object
+      properties:
+        conversation_id: {type: integer}
+        message_id: {type: integer}
+        intent: {type: string, enum: [GENERATE, GRADE, EXPLAIN, SUPPORT]}
+        content: {type: string}
+        citations:
+          type: array
+          items: {$ref: '#/components/schemas/Citation'}
+        usage: {$ref: '#/components/schemas/Usage'}
+
+    Conversation:
+      type: object
+      properties:
+        id: {type: integer}
+        title: {type: [string, 'null']}
+        last_intent: {type: [string, 'null']}
+        updated_at: {type: string, format: date-time}
+
+    Message:
+      type: object
+      properties:
+        id: {type: integer}
+        role: {type: string, enum: [user, assistant, system]}
+        content: {type: string}
+        intent: {type: [string, 'null']}
+        citations:
+          type: array
+          items: {$ref: '#/components/schemas/Citation'}
+        blocked: {type: boolean}
+        created_at: {type: string, format: date-time}
+
+    FeedbackItem:
+      type: object
+      properties:
+        feedback_id: {type: integer}
+        message_id: {type: integer}
+        conversation_id: {type: integer}
+        user_id: {type: integer}
+        type: {type: string, enum: [ACCURATE, INACCURATE, CORRECTION]}
+        status: {type: string, enum: [PENDING, PROCESSED]}
+        reason: {type: [string, 'null']}
+        correction: {type: [string, 'null']}
+        message_content: {type: string}
+        created_at: {type: string, format: date-time}
+
+    Suggest:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {type: string}
+
+    DailyReport:
+      type: object
+      properties:
+        date: {type: string, format: date}
+        practice_count: {type: integer}
+        correct_rate: {type: number}
+        weak_points:
+          type: array
+          items: {type: string}
+        mood_summary: {type: [string, 'null']}
+        highlights:
+          type: array
+          items: {type: string}
+
+    FileRef:
+      type: object
+      properties:
+        file_id: {type: integer}
+        name: {type: string}
+        size: {type: integer}
+        content_type: {type: string}
+        url: {type: string}
+
+    FileItem:
+      allOf:
+        - $ref: '#/components/schemas/FileRef'
+        - type: object
+          properties:
+            biz_type: {type: string, enum: [LESSON_PLAN, IMPORT, OTHER]}
+            uploaded_by: {type: [integer, 'null']}
+            created_at: {type: [string, 'null'], format: date-time}
+
+    Task:
+      type: object
+      properties:
+        task_id: {type: integer}
+        biz_type: {type: string}
+        status: {$ref: '#/components/schemas/TaskStatus'}
+        result: {type: [object, 'null']}
+        error_msg: {type: [string, 'null']}
+
+    TaskRef:
+      type: object
+      properties:
+        task_id: {type: integer}
+        status: {$ref: '#/components/schemas/TaskStatus'}
+
+    AdminUser:
+      type: object
+      properties:
+        id: {type: integer}
+        account: {type: string}
+        name: {type: string}
+        role: {type: string, enum: [ADMIN, TEACHER, STUDENT]}
+        grade_code: {type: [string, 'null']}
+        class_code: {type: [string, 'null']}
+        status: {type: integer, enum: [0, 1]}
+        last_login_at: {type: [string, 'null'], format: date-time}
+        created_at: {type: [string, 'null'], format: date-time}
+
+    AdminUserCreate:
+      type: object
+      required: [account, password, name, role]
+      properties:
+        account: {type: string, minLength: 2, maxLength: 64}
+        password: {type: string, minLength: 6, maxLength: 128}
+        name: {type: string, minLength: 1, maxLength: 64}
+        role: {type: string, enum: [ADMIN, TEACHER, STUDENT]}
+        grade_code: {type: [string, 'null']}
+        class_code: {type: [string, 'null']}
+        status: {type: integer, enum: [0, 1], default: 1}
+
+    AdminUserUpdate:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 64}
+        role: {type: string, enum: [ADMIN, TEACHER, STUDENT]}
+        grade_code: {type: [string, 'null']}
+        class_code: {type: [string, 'null']}
+        status: {type: integer, enum: [0, 1]}
+
+    ResetPasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password: {type: string, minLength: 6, maxLength: 128}
+
+    UserOptions:
+      type: object
+      properties:
+        roles:
+          type: array
+          items: {type: string}
+        grades:
+          type: array
+          items: {type: string}
+        classes:
+          type: array
+          items: {type: string}
+
+    Notice:
+      type: object
+      properties:
+        id: {type: integer}
+        title: {type: string}
+        content: {type: string}
+        scope: {type: string, enum: [ALL, GRADE, CLASS]}
+        grade_code: {type: [string, 'null']}
+        class_code: {type: [string, 'null']}
+        status: {type: string, enum: [PUBLISHED, WITHDRAWN]}
+        publisher_id: {type: integer}
+        publisher_name: {type: [string, 'null']}
+        published_at: {type: [string, 'null'], format: date-time}
+        created_at: {type: [string, 'null'], format: date-time}
+        is_read: {type: boolean}
+        read_count: {type: integer}
+
+    NoticeCreate:
+      type: object
+      required: [title, content]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 120}
+        content: {type: string, minLength: 1, maxLength: 5000}
+        scope: {type: string, enum: [ALL, GRADE, CLASS], default: ALL}
+        grade_code: {type: [string, 'null'], maxLength: 16}
+        class_code: {type: [string, 'null'], maxLength: 32}
+
+    NoticeUpdate:
+      type: object
+      properties:
+        title: {type: string, minLength: 1, maxLength: 120}
+        content: {type: string, minLength: 1, maxLength: 5000}
+        scope: {type: string, enum: [ALL, GRADE, CLASS]}
+        grade_code: {type: [string, 'null'], maxLength: 16}
+        class_code: {type: [string, 'null'], maxLength: 32}
+
+    UnreadCount:
+      type: object
+      properties:
+        count: {type: integer}
+
+    Metrics:
+      type: object
+      properties:
+        active_users: {type: integer}
+        questions_created: {type: integer}
+        papers_created: {type: integer}
+        exams_graded: {type: integer}
+        avg_first_token_ms: {type: integer}
+        cost_cny: {type: number}
+
+    LoginRequest:
+      type: object
+      required: [account, password]
+      properties:
+        account: {type: string}
+        password: {type: string, format: password}
+
+    UserBrief:
+      type: object
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        role: {type: string}
+        tenant_id: {type: integer}
+        permissions:
+          type: array
+          description: 当前角色可用的权限码（ADMIN 展开为全部）
+          items: {type: string}
+
+    Token:
+      type: object
+      properties:
+        access_token: {type: string}
+        token_type: {type: string, default: Bearer}
+        expires_in: {type: integer}
+        user: {$ref: '#/components/schemas/UserBrief'}
+
+    # ---- 响应外壳 ----
+    HealthEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                status: {type: string}
+    TokenEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Token'}
+    UserBriefEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/UserBrief'}
+    EmptyEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {type: 'null'}
+    QuestionEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Question'}
+    QuestionStatsEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/QuestionStats'}
+    KnowledgePointEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/KnowledgePoint'}
+    KnowledgePointListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items: {$ref: '#/components/schemas/KnowledgePoint'}
+    QuestionPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/Question'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}
+    TaskRefEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/TaskRef'}
+    TaskEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Task'}
+    CheckAnswerEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/CheckAnswerResult'}
+    AnswerAnalysisEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/AnswerAnalysis'}
+    PaperEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Paper'}
+    PaperValidationEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/PaperValidation'}
+    PaperAssembleResultEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/PaperAssembleResult'}
+    ExamEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Exam'}
+    ExamPaperEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ExamPaper'}
+    SubmitResultEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/SubmitResult'}
+    GradingTaskEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/GradingTask'}
+    ReviewQueueEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ReviewQueue'}
+    ReviewItemEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ReviewItem'}
+    ReportEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Report'}
+    ScoreReleaseEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ScoreRelease'}
+    MyScoreEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/MyScore'}
+    ChatEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ChatResponse'}
+    ConversationPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/Conversation'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}
+    MessagePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/Message'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}
+    FeedbackPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/FeedbackItem'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}
+    SuggestEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Suggest'}
+    DailyReportEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/DailyReport'}
+    FileEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/FileRef'}
+    FileItemEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/FileItem'}
+    FilePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/FileItem'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}
+    MetricsEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Metrics'}
+    AdminUserEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/AdminUser'}
+    AdminUserPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/AdminUser'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}
+    UserOptionsEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/UserOptions'}
+    NoticeEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Notice'}
+    NoticePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/Notice'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}
+    UnreadCountEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/UnreadCount'}
+
+    # ---- v1.1 补齐：题目审核与发布 ----
+    PublishStatus:
+      type: string
+      enum: [DRAFT, PUBLISHED, ARCHIVED]
+    ReviewDecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: {type: string, enum: [PASS, REJECT]}
+        reason: {type: [string, 'null'], description: REJECT 时必填，写入审计}
+
+    # ---- v1.1 补齐：考试名单与成绩 ----
+    Participant:
+      type: object
+      required: [student_id, name]
+      properties:
+        student_id: {type: integer}
+        name: {type: string}
+        class_code: {type: [string, 'null']}
+    ParticipantList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Participant'}
+        total: {type: integer}
+    ParticipantUpdate:
+      type: object
+      required: [student_ids]
+      properties:
+        student_ids:
+          type: array
+          minItems: 1
+          items: {type: integer}
+    ScoreRow:
+      type: object
+      properties:
+        student_id: {type: integer}
+        name: {type: string}
+        total_score: {type: [number, 'null']}
+        objective_score: {type: [number, 'null']}
+        subjective_score: {type: [number, 'null']}
+        status: {type: string, enum: [PENDING, GRADING, REVIEWING, DONE]}
+
+    # ---- v1.1 补齐：小E 消息反馈 ----
+    MessageFeedbackRequest:
+      type: object
+      required: [type]
+      properties:
+        type: {type: string, enum: [ACCURATE, INACCURATE, CORRECTION]}
+        correction: {type: [string, 'null'], description: type=CORRECTION 时必填}
+        reason: {type: [string, 'null']}
+    MessageFeedback:
+      type: object
+      properties:
+        feedback_id: {type: integer}
+        message_id: {type: integer}
+        type: {type: string, enum: [ACCURATE, INACCURATE, CORRECTION]}
+        status: {type: string, enum: [PENDING, PROCESSED]}
+
+    # ---- v1.1 补齐：分页响应 ----
+    PaperPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/Paper'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}
+    ExamPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/Exam'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}
+    MyExamPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/MyExam'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}
+    ParticipantListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ParticipantList'}
+    ScorePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/ScoreRow'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}
+    MessageFeedbackEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/MessageFeedback'}
+    TaskPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items: {$ref: '#/components/schemas/Task'}
+                page: {type: integer}
+                page_size: {type: integer}
+                total: {type: integer}

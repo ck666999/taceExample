@@ -1,0 +1,15 @@
+{
+  "name": "ejqw-web",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "dev": "pnpm --filter @ejqw/teacher dev",
+    "build": "pnpm --filter @ejqw/teacher build",
+    "gen:api": "openapi-typescript ../docs/openapi.yaml -o packages/api-client/src/schema.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.4.1",
+    "typescript": "^5.6.3"
+  }
+}

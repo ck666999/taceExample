@@ -1,0 +1,4 @@
+sample_id,question_id,reviewer_a,reviewer_b,score_a,score_b,agree,adjudicated_score,note
+SAMPLE-001,Q-SEED-0001,教研A,教研B,2,2,1,,示例行，非真实评审数据
+SAMPLE-002,Q-SEED-0002,教研A,教研B,2,1,0,2,示例行，分歧后仲裁
+SAMPLE-003,Q-SEED-0003,教研A,教研B,1,1,1,,示例行，非真实评审数据

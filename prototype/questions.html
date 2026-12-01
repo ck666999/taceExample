@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>题库 · E 教千问</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-page="questions" data-title="题库" data-search="1">
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="shell">
+  <div id="sidebarHost"></div>
+  <div class="content">
+    <div id="topbarHost"></div>
+    <main id="main">
+      <section class="page-head">
+        <div>
+          <h1>题库</h1>
+          <p>共 <b id="totalCount">1,284</b> 道题 · 待审 <b id="pendingCount">18</b> 道 · 本月新增 <b id="newCount">96</b> 道 · 更新于 2026-11-28</p>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" id="btnImport">批量导入</button>
+          <button class="btn" type="button" id="btnDraw">抽题</button>
+          <a class="btn btn-primary" href="question-generate.html">AI 出题</a>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="chips" role="group" aria-label="按状态筛选">
+            <button class="chip" type="button" data-status="all" aria-pressed="true">全部</button>
+            <button class="chip" type="button" data-status="pending" aria-pressed="false">待审</button>
+            <button class="chip" type="button" data-status="published" aria-pressed="false">已发布</button>
+            <button class="chip" type="button" data-status="draft" aria-pressed="false">草稿</button>
+            <button class="chip" type="button" data-status="void" aria-pressed="false">已作废</button>
+          </div>
+          <div class="row spacer">
+            <label class="hint" for="kpFilter">知识点</label>
+            <select class="select" id="kpFilter" style="width:auto">
+              <option value="all">全部知识点</option>
+              <option value="一元一次方程">一元一次方程</option>
+              <option value="整式的加减">整式的加减</option>
+              <option value="几何图形初步">几何图形初步</option>
+              <option value="数据的收集与整理">数据的收集与整理</option>
+            </select>
+            <span class="hint" id="listCount">筛选结果 8 题</span>
+          </div>
+        </div>
+        <div class="card-body" style="padding-top:10px">
+          <div class="row" id="bulkBar" hidden style="margin-bottom:10px">
+            <span class="hint">已选 <b id="bulkCount">0</b> 项</span>
+            <button class="btn btn-sm btn-primary" type="button" id="bulkPublish">批量发布</button>
+            <button class="btn btn-sm btn-danger" type="button" id="bulkVoid">批量作废</button>
+            <button class="btn btn-sm" type="button" id="bulkClear">取消选择</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <caption class="sr-only">题库题目列表</caption>
+              <thead>
+                <tr>
+                  <th style="width:36px"><input type="checkbox" id="checkAll" aria-label="全选当前列表" style="width:15px;height:15px;accent-color:var(--primary)"></th>
+                  <th>题目</th>
+                  <th>知识点</th>
+                  <th>难度</th>
+                  <th>状态</th>
+                  <th>更新时间</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="qBody"></tbody>
+            </table>
+          </div>
+          <div class="empty" id="qEmpty" hidden>当前筛选条件下没有题目</div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var esc = EJ.esc, $ = EJ.$, $$ = EJ.$$;
+
+  var STATUS = {
+    pending: { text: "待审", cls: "st-warn" },
+    published: { text: "已发布", cls: "st-green" },
+    draft: { text: "草稿", cls: "st-gray" },
+    void: { text: "已作废", cls: "st-red" }
+  };
+  var DIFF = {
+    "易": "tag-green",
+    "中": "tag-warn",
+    "难": "tag-red"
+  };
+  var KPS = ["一元一次方程", "整式的加减", "几何图形初步", "数据的收集与整理"];
+
+  var QUESTIONS = [
+    { id: "Q-10231", stem: "若 2x + 3 = 11，则 x 的值为（　）", sub: "单选题 · 来源：单元测 · 一元一次方程", kp: "一元一次方程", diff: "易", status: "pending", time: "2026-11-28 09:12" },
+    { id: "Q-10230", stem: "化简 3a + 2a − a 的结果是（　）", sub: "单选题 · 来源：周测 · 整式的加减", kp: "整式的加减", diff: "易", status: "published", time: "2026-11-27 16:40" },
+    { id: "Q-10229", stem: "下列几何体中，面数最多的是（　）", sub: "单选题 · 来源：期中测验 · 几何图形初步", kp: "几何图形初步", diff: "中", status: "pending", time: "2026-11-27 11:05" },
+    { id: "Q-10228", stem: "为了解全校学生的视力情况，适合采用的调查方式是（　）", sub: "单选题 · 来源：同步练习 · 数据的收集与整理", kp: "数据的收集与整理", diff: "中", status: "published", time: "2026-11-26 15:22" },
+    { id: "Q-10227", stem: "解方程 4(x − 1) = 2x + 6，则 x 的值为（　）", sub: "单选题 · 来源：教师自编 · 一元一次方程", kp: "一元一次方程", diff: "难", status: "draft", time: "2026-11-25 10:18" },
+    { id: "Q-10226", stem: "已知 a − b = 3，则 2a − 2b + 1 的值为（　）", sub: "单选题 · 来源：周测 · 整式的加减", kp: "整式的加减", diff: "难", status: "pending", time: "2026-11-24 14:36" },
+    { id: "Q-10225", stem: "如图，经过一点可以画出的直线条数为（　）", sub: "单选题 · 来源：期中测验 · 几何图形初步", kp: "几何图形初步", diff: "中", status: "void", time: "2026-11-20 09:50" },
+    { id: "Q-10224", stem: "下列调查中，适合采用全面调查的是（　）", sub: "单选题 · 来源：同步练习 · 数据的收集与整理", kp: "数据的收集与整理", diff: "易", status: "published", time: "2026-11-18 17:02" }
+  ];
+
+  var state = { filter: "all", kp: "all", selected: {} };
+  var pendingTotal = 18;
+  var totalCount = 1284;
+  var newCount = 96;
+  var importParsed = null;
+  var importSeq = 10240;
+
+  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+  function renderCounts() {
+    $("#pendingCount").textContent = fmt(pendingTotal);
+    $("#totalCount").textContent = fmt(totalCount);
+    $("#newCount").textContent = fmt(newCount);
+  }
+
+  function visibleRows() {
+    return QUESTIONS.filter(function (q) {
+      return (state.filter === "all" || q.status === state.filter) &&
+        (state.kp === "all" || q.kp === state.kp);
+    });
+  }
+
+  function selectedVisible() {
+    return visibleRows().filter(function (q) { return !!state.selected[q.id]; });
+  }
+
+  function renderTable() {
+    var rows = visibleRows();
+    var body = $("#qBody");
+
+    body.innerHTML = rows.map(function (q) {
+      var s = STATUS[q.status];
+      var diffCls = DIFF[q.diff] || "tag-gray";
+      var checked = state.selected[q.id] ? " checked" : "";
+      var publishBtn = (q.status === "pending" || q.status === "draft")
+        ? '<button class="link-btn" type="button" data-act="publish" data-id="' + q.id + '">发布</button>'
+        : "";
+      var voidBtn = q.status === "void"
+        ? ""
+        : '<button class="link-btn" type="button" data-act="void" data-id="' + q.id + '">作废</button>';
+      return '<tr class="data-row" data-id="' + q.id + '">' +
+        '<td><input type="checkbox" data-check="' + q.id + '" aria-label="选择 ' + q.id + '"' + checked + ' style="width:15px;height:15px;accent-color:var(--primary)"></td>' +
+        '<td><span class="cell-strong">' + esc(q.stem) + '</span><span class="cell-sub">#' + q.id + ' · ' + esc(q.sub) + '</span></td>' +
+        '<td><span class="tag tag-blue">' + esc(q.kp) + '</span></td>' +
+        '<td><span class="tag ' + diffCls + '">' + esc(q.diff) + '</span></td>' +
+        '<td><span class="status ' + s.cls + '">' + s.text + '</span></td>' +
+        '<td class="mono">' + esc(q.time) + '</td>' +
+        '<td><div class="row-actions"><a class="link-btn" href="question-detail.html">查看</a>' + publishBtn + voidBtn + '</div></td>' +
+        '</tr>';
+    }).join("");
+
+    $("#qEmpty").hidden = rows.length > 0;
+    $("#listCount").textContent = "筛选结果 " + rows.length + " 题";
+
+    var all = $("#checkAll");
+    var sel = selectedVisible();
+    all.checked = rows.length > 0 && sel.length === rows.length;
+    all.indeterminate = sel.length > 0 && sel.length < rows.length;
+
+    var selCount = sel.length;
+    $("#bulkBar").hidden = selCount === 0;
+    $("#bulkCount").textContent = selCount;
+  }
+
+  function applyStatus(q, next) {
+    if (q.status === next) return false;
+    if (q.status === "pending") pendingTotal = Math.max(0, pendingTotal - 1);
+    if (next === "pending") pendingTotal += 1;
+    q.status = next;
+    q.time = "2026-11-28 10:24";
+    return true;
+  }
+
+  function changeStatus(id, next) {
+    var q = null;
+    for (var i = 0; i < QUESTIONS.length; i++) {
+      if (QUESTIONS[i].id === id) { q = QUESTIONS[i]; break; }
+    }
+    if (!q) return false;
+    var changed = applyStatus(q, next);
+    if (changed) renderCounts();
+    return changed;
+  }
+
+  $$(".chip[data-status]").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      state.filter = chip.getAttribute("data-status");
+      state.selected = {};
+      $$(".chip[data-status]").forEach(function (c) {
+        c.setAttribute("aria-pressed", c === chip ? "true" : "false");
+      });
+      renderTable();
+    });
+  });
+
+  $("#kpFilter").addEventListener("change", function (event) {
+    state.kp = event.target.value;
+    state.selected = {};
+    renderTable();
+    EJ.toast("已按知识点筛选：" + (state.kp === "all" ? "全部知识点" : state.kp));
+  });
+
+  $("#qBody").addEventListener("change", function (event) {
+    var input = event.target;
+    if (!input || !input.getAttribute("data-check")) return;
+    var id = input.getAttribute("data-check");
+    if (input.checked) state.selected[id] = true;
+    else delete state.selected[id];
+    renderTable();
+  });
+
+  $("#qBody").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-act]");
+    if (!btn) return;
+    var id = btn.getAttribute("data-id");
+    var act = btn.getAttribute("data-act");
+    var next = act === "publish" ? "published" : "void";
+    if (!changeStatus(id, next)) return;
+    delete state.selected[id];
+    renderTable();
+    EJ.toast((act === "publish" ? "已发布题目 " : "已作废题目 ") + id);
+  });
+
+  $("#checkAll").addEventListener("change", function (event) {
+    var checked = event.target.checked;
+    state.selected = {};
+    if (checked) {
+      visibleRows().forEach(function (q) { state.selected[q.id] = true; });
+    }
+    renderTable();
+  });
+
+  $("#bulkClear").addEventListener("click", function () {
+    state.selected = {};
+    renderTable();
+  });
+
+  $("#bulkPublish").addEventListener("click", function () {
+    var ids = selectedVisible().map(function (q) { return q.id; });
+    if (!ids.length) return;
+    ids.forEach(function (id) { changeStatus(id, "published"); });
+    state.selected = {};
+    renderTable();
+    renderCounts();
+    EJ.toast("已批量发布 " + ids.length + " 道题目");
+  });
+
+  $("#bulkVoid").addEventListener("click", function () {
+    var ids = selectedVisible().map(function (q) { return q.id; });
+    if (!ids.length) return;
+    ids.forEach(function (id) { changeStatus(id, "void"); });
+    state.selected = {};
+    renderTable();
+    renderCounts();
+    EJ.toast("已批量作废 " + ids.length + " 道题目");
+  });
+
+  /* ---------- 批量导入 ---------- */
+  var IMPORT_SAMPLE = [
+    "若 3x − 7 = 8，则 x 的值为（　） | 5 | 一元一次方程 | 易",
+    "合并同类项 3a + 2a − a 的结果是（　） | 4a | 整式的加减 | 易",
+    "下列几何体中，面数最多的是（　） | 正方体 | 几何图形初步 | 中",
+    "为了解全校学生视力情况，适合采用的调查方式是（　） | 抽样调查 | 数据的收集与整理 | 易",
+    "调查全班同学的身高情况，应采用的调查方式是（　） |  | 数据的收集与整理 | 易"
+  ].join("\n");
+
+  function parseImport(text) {
+    return text.split(/\r?\n/).map(function (line) {
+      return line.trim();
+    }).filter(function (line) {
+      return !!line;
+    }).map(function (line, index) {
+      var parts = line.split("|").map(function (p) { return p.trim(); });
+      var errors = [];
+      if (!parts[0]) errors.push("缺少题干");
+      if (!parts[1]) errors.push("缺少答案");
+      if (!parts[2]) errors.push("缺少知识点");
+      if (parts[2] && KPS.indexOf(parts[2]) < 0) errors.push("知识点「" + parts[2] + "」不在题库范围内");
+      return {
+        no: index + 1,
+        stem: parts[0] || "",
+        answer: parts[1] || "",
+        kp: parts[2] || "",
+        diff: parts[3] || "中",
+        ok: errors.length === 0,
+        errors: errors
+      };
+    });
+  }
+
+  function renderImportResult(items) {
+    var box = $("#importResult");
+    if (!items || !items.length) {
+      box.innerHTML = '<div class="empty">没有可校验的内容</div>';
+      return;
+    }
+    box.innerHTML = '<div class="list">' + items.map(function (it) {
+      var tone = it.ok ? "tag-green" : "tag-red";
+      var label = it.ok ? "可导入" : "失败";
+      var detail = it.ok
+        ? esc(it.stem) + " · 答案：" + esc(it.answer) + " · " + esc(it.kp)
+        : '<span class="error-text">第 ' + it.no + ' 行：' + esc(it.errors.join("；")) + '</span>';
+      return '<div class="list-row">' +
+        '<span class="list-main"><span class="list-title">第 ' + it.no + ' 行 · ' + (it.ok ? "校验通过" : "校验失败") + '</span>' +
+        '<span class="list-meta">' + detail + '</span></span>' +
+        '<span class="tag ' + tone + '">' + label + '</span></div>';
+    }).join("") + '</div>';
+  }
+
+  function doValidate() {
+    importParsed = parseImport($("#importText").value);
+    renderImportResult(importParsed);
+    var okCount = importParsed.filter(function (it) { return it.ok; }).length;
+    var failCount = importParsed.length - okCount;
+    $("#importError").textContent = failCount ? failCount + " 行校验失败，修正后重新导入" : "";
+    return { okCount: okCount, failCount: failCount };
+  }
+
+  $("#btnImport").addEventListener("click", function () {
+    importParsed = null;
+    EJ.openModal({
+      title: "批量导入题目",
+      desc: "每行一题，格式：题干 | 答案 | 知识点 | 难度（可选）",
+      size: "lg",
+      okText: "导入",
+      body: '<div class="notice notice-info">支持从 Excel 复制内容后粘贴。缺少答案或知识点不在范围内的行将被跳过。</div>' +
+        '<div class="field mt-12"><label for="importText">导入内容</label>' +
+        '<textarea class="textarea" id="importText" rows="8" style="min-height:150px">' + esc(IMPORT_SAMPLE) + '</textarea></div>' +
+        '<div class="row"><button class="btn btn-sm" type="button" id="btnValidate">校验</button><span class="hint">校验仅检查内容，不会写入题库</span></div>' +
+        '<div class="error-text mt-8" id="importError"></div>' +
+        '<div id="importResult" class="mt-8"></div>',
+      onOk: function () {
+        if (!importParsed) doValidate();
+        var valid = importParsed.filter(function (it) { return it.ok; });
+        if (!valid.length) {
+          $("#importError").textContent = "没有可导入的题目，请先校验并修正内容";
+          return false;
+        }
+        valid.forEach(function (it) {
+          importSeq += 1;
+          QUESTIONS.unshift({
+            id: "Q-" + importSeq,
+            stem: it.stem,
+            sub: "批量导入 · 单选题 · " + it.kp,
+            kp: it.kp,
+            diff: it.diff,
+            status: "pending",
+            time: "2026-11-28 10:30"
+          });
+          pendingTotal += 1;
+          totalCount += 1;
+          newCount += 1;
+        });
+        renderTable();
+        renderCounts();
+        EJ.toast("已导入 " + valid.length + " 道题目，待审数已更新");
+        return true;
+      }
+    });
+    $("#btnValidate").addEventListener("click", doValidate);
+  });
+
+  /* ---------- 抽题 ---------- */
+  $("#btnDraw").addEventListener("click", function () {
+    EJ.openModal({
+      title: "抽题",
+      desc: "按知识点、数量与难度从题库中抽取题目",
+      okText: "确认抽题",
+      body: '<div class="form-grid">' +
+        '<div class="field"><label for="drawKp">知识点</label><select class="select" id="drawKp">' +
+        KPS.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + '</option>'; }).join("") +
+        '</select></div>' +
+        '<div class="field"><label for="drawDiff">难度</label><select class="select" id="drawDiff">' +
+        '<option value="不限">不限</option><option value="易">易</option><option value="中">中</option><option value="难">难</option>' +
+        '</select></div></div>' +
+        '<div class="field"><label for="drawCount">数量</label><input class="input" type="number" id="drawCount" min="1" max="20" value="5"></div>' +
+        '<div class="error-text" id="drawError"></div>' +
+        '<div class="notice notice-info">抽题结果仅用于演示，不会直接写入组卷。</div>',
+      onOk: function (host) {
+        var kp = $("#drawKp", host).value;
+        var diff = $("#drawDiff", host).value;
+        var raw = $("#drawCount", host).value;
+        var count = Number(raw);
+        if (!raw || !isFinite(count) || Math.floor(count) !== count || count < 1 || count > 20) {
+          $("#drawError", host).textContent = "请输入 1–20 之间的整数数量";
+          return false;
+        }
+        EJ.toast("已从「" + kp + "」抽取 " + count + " 道题（难度：" + diff + "）");
+        return true;
+      }
+    });
+  });
+
+  renderTable();
+  renderCounts();
+})();
+</script>
+</body>
+</html>

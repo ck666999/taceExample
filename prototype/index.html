@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>工作台 · E 教千问</title>
+<link rel="stylesheet" href="assets/styles.css" />
+<style>
+  .donut{--p:72;width:104px;height:104px;border-radius:50%;position:relative;flex:none;background:conic-gradient(var(--primary) calc(var(--p) * 1%),#e8edf5 0)}
+  .donut::after{content:"";position:absolute;inset:11px;background:#fff;border-radius:50%;box-shadow:inset 0 0 0 1px #eef1f6}
+  .donut-foot{position:absolute;inset:0;display:grid;place-items:center;z-index:1;font-size:21px;font-weight:700;letter-spacing:-.5px}
+  .donut-foot small{font-size:11px;color:var(--muted)}
+  .todo-item{display:flex;align-items:flex-start;gap:11px;padding:11px 4px;border-bottom:1px solid #eef1f5;border-radius:6px;cursor:pointer}
+  .todo-item:last-child{border-bottom:0}
+  .todo-item:hover{background:#fafbfd}
+  .todo-item input{margin:4px 0 0;width:15px;height:15px;accent-color:var(--primary);flex:none;cursor:pointer}
+  .todo-item.done .list-title{text-decoration:line-through;color:#8b97a8;font-weight:500}
+  .todo-item.done .list-meta{color:#a3adbb}
+  .todo-item .tag{flex:none}
+  .collapse{background:#f8fafc;border-top:1px solid #eef1f5}
+  .collapse .card-body{padding:12px 18px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body data-page="dashboard" data-title="工作台">
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="shell">
+  <div id="sidebarHost"></div>
+  <div class="content">
+    <div id="topbarHost"></div>
+    <main id="main">
+      <section class="page-head">
+        <div>
+          <h1>工作台</h1>
+          <p>2026 年 11 月 28 日 星期六 · 七年级数学 · 今天有 2 场考试待处理</p>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="question-generate.html">AI 出题</a>
+          <a class="btn" href="papers.html">新建试卷</a>
+          <a class="btn" href="exams.html">发起考试</a>
+          <a class="btn" href="grading.html">进入阅卷</a>
+        </div>
+      </section>
+
+      <section class="kpis" aria-label="核心指标">
+        <div class="kpi"><div class="kpi-label">待审题目</div><div class="kpi-value" id="kpiQuestion">18<small>题</small></div><div class="kpi-note">较昨日 +3</div></div>
+        <div class="kpi"><div class="kpi-label">待复核答卷</div><div class="kpi-value" id="kpiReview">42<small>份</small></div><div class="kpi-note">平均等待 2.4 小时</div></div>
+        <div class="kpi"><div class="kpi-label">本周组卷</div><div class="kpi-value">6<small>份</small></div><div class="kpi-note">覆盖 3 个知识点组</div></div>
+        <div class="kpi"><div class="kpi-label">班级掌握度</div><div class="kpi-value" id="kpiMastery">72<small>%</small></div><div class="kpi-note">较上周 +4</div></div>
+      </section>
+
+      <section class="grid-2" style="margin-bottom:16px">
+        <article class="card">
+          <div class="card-head">
+            <h2>我的待办</h2>
+            <span class="hint">按优先级排序</span>
+          </div>
+          <div class="card-body">
+            <div class="tabs" role="tablist" aria-label="待办分类">
+              <button class="tab" role="tab" aria-selected="true" data-tab="review">待复核 <span class="tag tag-blue" data-count="review">42</span></button>
+              <button class="tab" role="tab" aria-selected="false" data-tab="question">待审题目 <span class="tag tag-gray" data-count="question">18</span></button>
+              <button class="tab" role="tab" aria-selected="false" data-tab="feedback">待处理反馈 <span class="tag tag-gray" data-count="feedback">5</span></button>
+            </div>
+            <div id="todoList" class="list"></div>
+            <div class="card-foot" style="padding:10px 0 0;border:0">
+              <span class="hint" id="listHint"></span>
+              <a class="link-btn spacer" href="grading.html">查看全部</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>班级掌握度</h2>
+            <label class="sr-only" for="classSelect">选择班级</label>
+            <select class="select" id="classSelect" style="width:auto;margin-left:auto">
+              <option value="G7-3">七年级 3 班</option>
+              <option value="G7-4">七年级 4 班</option>
+            </select>
+          </div>
+          <div class="card-body">
+            <div class="row" style="gap:20px;align-items:center;padding:4px 0 14px">
+              <div class="donut" id="donut" role="img" aria-label="班级平均掌握度 72%">
+                <div class="donut-foot" id="donutValue">72<small>%</small></div>
+              </div>
+              <div style="min-width:0">
+                <div class="cell-strong" id="masteryLabel">整体达到课标要求</div>
+                <div class="hint" id="masteryNote">较上周提升 4 个百分点，几何模块仍需巩固。</div>
+              </div>
+            </div>
+            <div id="dimBars"></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="grid-2">
+        <article class="card">
+          <div class="card-head">
+            <h2>近期考试</h2>
+            <div class="chips spacer" aria-label="按状态筛选">
+              <button class="chip" data-filter="all" aria-pressed="true">全部</button>
+              <button class="chip" data-filter="pending" aria-pressed="false">待阅卷</button>
+              <button class="chip" data-filter="ongoing" aria-pressed="false">进行中</button>
+              <button class="chip" data-filter="graded" aria-pressed="false">已结束</button>
+            </div>
+          </div>
+          <div class="card-body" style="padding-top:4px">
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">近期考试</caption>
+                <thead><tr><th>考试</th><th>状态</th><th>阅卷进度</th><th>操作</th></tr></thead>
+                <tbody id="examBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h2>薄弱知识点</h2><span class="hint">近 30 天</span></div>
+          <div class="card-body">
+            <div id="weakList" class="list"></div>
+            <div class="hint" style="padding-top:10px">点击知识点可加入下节课重点（演示）</div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var esc = EJ.esc, $ = EJ.$, $$ = EJ.$$;
+
+  var CLASSES = {
+    "G7-3": { name: "七年级 3 班", mastery: 72, label: "整体达到课标要求", note: "较上周提升 4 个百分点，几何模块仍需巩固。",
+      dims: [["数与代数", 78], ["图形与几何", 64], ["统计与概率", 81]],
+      weak: [["一元一次方程", 58, 17], ["几何图形初步", 61, 14], ["整式的加减", 66, 11], ["数据的收集与整理", 71, 8]] },
+    "G7-4": { name: "七年级 4 班", mastery: 68, label: "接近课标要求", note: "较上周提升 1 个百分点，方程应用题失分集中。",
+      dims: [["数与代数", 71], ["图形与几何", 62], ["统计与概率", 74]],
+      weak: [["一元一次方程", 52, 20], ["整式的加减", 60, 15], ["几何图形初步", 63, 12], ["数据的收集与整理", 69, 9]] }
+  };
+
+  var TODOS = {
+    review: [
+      { id: "r1", title: "期中测验 · 第 18 题", meta: "七年级 3 班 · 主观题 · 等待 2.4 小时", tag: "低置信", tone: "warn" },
+      { id: "r2", title: "单元测 · 一元一次方程 · 第 12 题", meta: "七年级 4 班 · 3 份答案相近", tag: "待复核", tone: "blue" },
+      { id: "r3", title: "周测 · 整式的加减 · 第 9 题", meta: "七年级 3 班 · 参考答案待确认", tag: "争议", tone: "gray" }
+    ],
+    question: [
+      { id: "q1", title: "AI 生成 · 一元一次方程 6 题", meta: "难度 0.55 · 自动验算通过", tag: "待审", tone: "blue" },
+      { id: "q2", title: "导入 · 几何图形初步 12 题", meta: "来源：期中复习资料.docx", tag: "待审", tone: "blue" },
+      { id: "q3", title: "AI 生成 · 整式的加减 4 题", meta: "1 题重复，已自动合并", tag: "待审", tone: "warn" }
+    ],
+    feedback: [
+      { id: "f1", title: "小E 回答被标记为「不准确」", meta: "七年级 3 班 · 知识点：方程移项", tag: "待处理", tone: "warn" },
+      { id: "f2", title: "小E 回答引用缺失", meta: "七年级 4 班 · 会话 #1284", tag: "待处理", tone: "gray" }
+    ]
+  };
+
+  var COUNTERS = { review: 42, question: 18, feedback: 5 };
+  var state = { tab: "review", klass: "G7-3", filter: "all", done: {} };
+
+  var EXAMS = [
+    { id: "e1", name: "期中测验 · 七年级数学", status: "pending", progress: 35, action: "继续阅卷", href: "grading.html" },
+    { id: "e2", name: "单元测 · 一元一次方程", status: "ongoing", progress: 0, action: "查看", href: "exams.html" },
+    { id: "e3", name: "周测 · 整式的加减", status: "graded", progress: 100, action: "查看报告", href: "exams.html" }
+  ];
+  var STATUS = {
+    pending: { text: "待阅卷", cls: "st-warn" },
+    ongoing: { text: "进行中", cls: "st-blue" },
+    graded: { text: "已结束", cls: "st-green" }
+  };
+
+  function renderCounts() {
+    $$("[data-count]").forEach(function (el) { el.textContent = COUNTERS[el.getAttribute("data-count")]; });
+    $("#kpiQuestion").innerHTML = COUNTERS.question + "<small>题</small>";
+    $("#kpiReview").innerHTML = COUNTERS.review + "<small>份</small>";
+  }
+
+  function renderTodos() {
+    var list = TODOS[state.tab] || [];
+    var box = $("#todoList");
+    if (!list.length) {
+      box.innerHTML = '<div class="empty">暂无待办</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (t) {
+      var done = !!state.done[t.id];
+      return '<label class="todo-item' + (done ? " done" : "") + '">' +
+        '<input type="checkbox" data-id="' + t.id + '" data-type="' + state.tab + '"' + (done ? " checked" : "") + ' />' +
+        '<span class="list-main"><span class="list-title">' + esc(t.title) + '</span><span class="list-meta">' + esc(t.meta) + '</span></span>' +
+        '<span class="tag tag-' + t.tone + '">' + esc(t.tag) + '</span></label>';
+    }).join("");
+    $("#listHint").textContent = "本页 " + list.length + " 条 · 共 " + COUNTERS[state.tab] + " 条";
+  }
+
+  $("#todoList").addEventListener("change", function (event) {
+    var input = event.target;
+    if (!input || input.tagName !== "INPUT") return;
+    var id = input.getAttribute("data-id"), type = input.getAttribute("data-type");
+    if (input.checked) {
+      if (!state.done[id]) { state.done[id] = true; COUNTERS[type] = Math.max(0, COUNTERS[type] - 1); }
+    } else if (state.done[id]) {
+      delete state.done[id]; COUNTERS[type] += 1;
+    }
+    renderTodos(); renderCounts();
+    EJ.toast(input.checked ? "已标记完成，待办计数已更新" : "已恢复为未完成");
+  });
+
+  $$(".tab[data-tab]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      state.tab = btn.getAttribute("data-tab");
+      $$(".tab[data-tab]").forEach(function (b) { b.setAttribute("aria-selected", b === btn ? "true" : "false"); });
+      renderTodos();
+    });
+  });
+
+  function renderMastery() {
+    var cls = CLASSES[state.klass];
+    var donut = $("#donut");
+    donut.style.setProperty("--p", cls.mastery);
+    donut.setAttribute("aria-label", "班级平均掌握度 " + cls.mastery + "%");
+    $("#donutValue").innerHTML = cls.mastery + "<small>%</small>";
+    $("#masteryLabel").textContent = cls.label;
+    $("#masteryNote").textContent = cls.note;
+    $("#kpiMastery").innerHTML = cls.mastery + "<small>%</small>";
+    $("#dimBars").innerHTML = cls.dims.map(function (d) {
+      return '<div class="dim-row"><span class="muted">' + esc(d[0]) + '</span>' +
+        '<span class="bar"><span style="width:' + d[1] + '%"></span></span>' +
+        '<span class="dim-val">' + d[1] + '%</span></div>';
+    }).join("");
+    $("#weakList").innerHTML = cls.weak.map(function (w) {
+      return '<button class="list-row" type="button" data-kp="' + esc(w[0]) + '" style="background:none;border-left:0;border-right:0;border-top:0;text-align:left;width:100%">' +
+        '<span class="list-main"><span class="list-title">' + esc(w[0]) + '</span>' +
+        '<span class="bar" style="margin-top:6px"><span style="width:' + w[1] + '%"></span></span></span>' +
+        '<span class="hint">' + w[2] + ' 人</span></button>';
+    }).join("");
+  }
+
+  $("#classSelect").addEventListener("change", function (e) {
+    state.klass = e.target.value; renderMastery();
+    EJ.toast("已切换到 " + CLASSES[state.klass].name);
+  });
+
+  $("#weakList").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-kp]");
+    if (btn) EJ.toast("已将「" + btn.getAttribute("data-kp") + "」加入下节课重点（演示）");
+  });
+
+  function renderExams() {
+    var rows = EXAMS.filter(function (e) { return state.filter === "all" || e.status === state.filter; });
+    var body = $("#examBody");
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="4"><div class="empty">当前筛选下没有考试</div></td></tr>'; return; }
+    body.innerHTML = rows.map(function (e) {
+      var s = STATUS[e.status];
+      var prog = '<div class="prog"><span class="bar"><span style="width:' + e.progress + '%"></span></span><span>' + e.progress + '%</span></div>';
+      return '<tr class="data-row"><td><span class="cell-strong">' + esc(e.name) + '</span></td>' +
+        '<td><span class="status ' + s.cls + '">' + s.text + '</span></td>' +
+        '<td>' + prog + '</td>' +
+        '<td><a class="link-btn" href="' + e.href + '">' + esc(e.action) + '</a></td></tr>';
+    }).join("");
+  }
+
+  $$("[data-filter]").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      state.filter = chip.getAttribute("data-filter");
+      $$("[data-filter]").forEach(function (c) { c.setAttribute("aria-pressed", c === chip ? "true" : "false"); });
+      renderExams();
+    });
+  });
+
+  renderCounts();
+  renderTodos();
+  renderMastery();
+  renderExams();
+})();
+</script>
+</body>
+</html>

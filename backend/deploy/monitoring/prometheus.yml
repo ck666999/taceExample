@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: ejqw-app
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["app:8000"]
+        labels:
+          service: ejqw-app
+
+  - job_name: celery-exporter
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["celery-exporter:9808"]
+        labels:
+          service: celery-exporter
